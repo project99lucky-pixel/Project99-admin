@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, ShieldCheck } from "lucide-react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
-import { RoyalDrawBrand } from "@/components/RoyalDrawBrand";
+import { DashboardShell } from "@/components/dashboard/shell/DashboardShell";
 import { getCurrentAdmin, logoutAdmin } from "@/lib/auth";
 import type { AdminProfile } from "@/lib/types";
 
@@ -13,9 +11,53 @@ export function DashboardSkeleton() {
   return (
     <>
       <AmbientBackdrop />
-      <div className="min-h-screen flex flex-col max-w-7xl mx-auto px-page-margin py-gutter-lg gap-gutter-lg">
-        <div className="h-14 rounded-xl glass-tile border border-outline-variant/60 animate-pulse" />
-        <div className="h-44 rounded-xl glass-panel border border-gold-border/40 animate-pulse" />
+      <div className="min-h-screen flex w-full">
+        {/* Desktop Floating Sidebar Skeleton */}
+        <aside className="hidden lg:flex lg:w-[296px] lg:shrink-0 lg:h-screen lg:p-3 lg:pr-0">
+          <div className="w-full h-full rounded-2xl glass-panel border border-gold-border/40 p-3.5 flex flex-col justify-between">
+            <div className="flex flex-col gap-4">
+              <div className="h-12 rounded-xl bg-surface-container-high/70 animate-pulse" />
+              <div className="h-24 rounded-xl bg-surface-container-low/70 animate-pulse" />
+              <div className="flex flex-col gap-1.5">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((item) => (
+                  <div
+                    key={item}
+                    className="h-10 rounded-xl bg-surface-container-low/70 animate-pulse"
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="h-12 rounded-xl bg-surface-container-low/70 animate-pulse" />
+          </div>
+        </aside>
+
+        {/* Main Column Skeleton */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <div className="px-3 sm:px-5 lg:px-6 pt-3">
+            <div className="h-16 rounded-2xl glass-panel border border-gold-border/40 px-4 sm:px-5 flex items-center justify-between">
+              <div className="h-6 w-44 rounded-lg bg-surface-container-high/70 animate-pulse" />
+              <div className="h-9 w-28 rounded-xl bg-surface-container-lowest/80 animate-pulse" />
+            </div>
+          </div>
+
+          <div className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-5 flex flex-col gap-4 lg:gap-5">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div className="xl:col-span-7 h-52 rounded-2xl glass-panel border border-gold-border/40 animate-pulse" />
+              <div className="xl:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[1, 2, 3, 4].map((slot) => (
+                  <div
+                    key={slot}
+                    className="h-24 rounded-2xl glass-tile border border-outline-variant/60 animate-pulse"
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div className="xl:col-span-8 h-96 rounded-2xl glass-panel border border-gold-border/40 animate-pulse" />
+              <div className="xl:col-span-4 h-96 rounded-2xl glass-tile border border-outline-variant/60 animate-pulse" />
+            </div>
+          </div>
+        </div>
       </div>
     </>
   );
@@ -57,57 +99,10 @@ export function DashboardAuthGate() {
   }
 
   return (
-    <>
-      <AmbientBackdrop />
-      <div className="min-h-screen flex flex-col max-w-7xl mx-auto px-page-margin py-gutter-lg gap-gutter-lg">
-        <header className="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant/80">
-          <div className="flex items-center gap-gutter-md">
-            <Link
-              href="/"
-              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
-            >
-              <RoyalDrawBrand compact />
-            </Link>
-            <div className="hidden md:flex items-center gap-2 text-body-md text-on-surface-variant">
-              <span>{admin.regionLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono text-mono-sm text-primary">
-                {admin.userId}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {admin.role === "super" ? "Super Admin" : "Regional Admin"}
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-md glass-tile border border-outline-variant text-on-surface hover:border-gold-border/70 font-label text-label-md whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <LogOut className="size-4" aria-hidden="true" />
-            <span>{signingOut ? "Signing out..." : "Sign out"}</span>
-          </button>
-        </header>
-
-        <section className="rounded-xl glass-panel border border-gold-border/60 p-gutter-xl flex flex-col gap-3 max-w-2xl">
-          <div className="inline-flex items-center gap-2 text-primary font-label text-label-md">
-            <ShieldCheck className="size-5" aria-hidden="true" />
-            <span>Authenticated Operations Session</span>
-          </div>
-          <h1 className="font-headline text-headline-lg text-on-surface">
-            Welcome, {admin.name}
-          </h1>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Signed in as{" "}
-            <span className="font-mono text-on-surface">{admin.userId}</span> (
-            {admin.role === "super" ? "Super Admin" : "Regional Admin"} ·{" "}
-            {admin.regionLabel} · {admin.environmentTag}).
-          </p>
-        </section>
-      </div>
-    </>
+    <DashboardShell
+      admin={admin}
+      signingOut={signingOut}
+      onSignOut={handleSignOut}
+    />
   );
 }
