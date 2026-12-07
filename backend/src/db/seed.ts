@@ -62,9 +62,7 @@ async function runSeed() {
     .returning({ userId: admins.userId, role: admins.role });
 
   if (inserted.length === 0) {
-    console.log(
-      `Admin '${normalizedUserId}' already exists. No changes made.`,
-    );
+    console.log(`Admin '${normalizedUserId}' already exists. No changes made.`);
   } else {
     console.log(
       `Seeded admin '${inserted[0]?.userId}' (${inserted[0]?.role}).`,
@@ -73,11 +71,22 @@ async function runSeed() {
 }
 
 runSeed()
-  .catch((error: unknown) => {
-    console.error(
-      "Seed failed:",
-      error instanceof Error ? error.message : "Unknown error",
-    );
+  .catch((error) => {
+    console.error("Seed failed:");
+
+    console.dir(error, {
+      depth: null,
+      colors: true,
+    });
+
+    if (error instanceof Error && error.cause) {
+      console.error("Underlying database error:");
+      console.dir(error.cause, {
+        depth: null,
+        colors: true,
+      });
+    }
+
     process.exitCode = 1;
   })
   .finally(async () => {

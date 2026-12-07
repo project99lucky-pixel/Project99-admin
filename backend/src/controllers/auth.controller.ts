@@ -78,6 +78,42 @@ export function createAuthControllers(
       });
     },
 
+    async sessionController(
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ): Promise<void> {
+      try {
+        const cookies = req.cookies as Record<string, unknown> | undefined;
+        const rawToken = cookies?.[env.cookieName];
+
+        if (typeof rawToken !== "string" || rawToken.length === 0) {
+          res.status(200).json({
+            success: true,
+            data: { authenticated: false, admin: null },
+          });
+          return;
+        }
+
+        const authenticated = await service.authenticateSession(rawToken);
+        if (!authenticated) {
+          clearAuthSessionCookie(res);
+          res.status(200).json({
+            success: true,
+            data: { authenticated: false, admin: null },
+          });
+          return;
+        }
+
+        res.status(200).json({
+          success: true,
+          data: { authenticated: true, admin: authenticated.admin },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
     async logoutController(
       req: Request,
       res: Response,

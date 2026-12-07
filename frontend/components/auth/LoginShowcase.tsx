@@ -29,6 +29,7 @@ export function LoginShowcase() {
             src={CASINO_HERO_EMBLEM}
             alt="3D golden prize wheel, emerald casino chips, dice, and ace card"
             variant="wheel"
+            loading="eager"
             className="w-full h-20 object-cover rounded-lg"
           />
         </div>
@@ -37,6 +38,7 @@ export function LoginShowcase() {
             src={CASINO_TROPHY_JACKPOT}
             alt="3D golden 777 jackpot emblem with royal cards and casino chips"
             variant="jackpot"
+            loading="eager"
             className="w-full h-20 object-cover rounded-lg"
           />
         </div>
@@ -50,6 +52,7 @@ export function LoginShowcase() {
               src={CASINO_HERO_EMBLEM}
               alt="3D golden prize wheel, emerald casino chips, dice, and ace card"
               variant="wheel"
+              loading="eager"
               className="w-full h-20 lg:h-64 object-cover rounded-lg"
             />
             <div className="absolute bottom-2 left-2 right-2 lg:bottom-4 lg:left-4 lg:right-4 flex items-center justify-between gap-gutter-sm px-2 py-0.5 lg:px-3 lg:py-1.5 rounded-md glass-panel border border-gold-border/50">

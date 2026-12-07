@@ -16,6 +16,7 @@ export function createAuthRouter(
 
   authRouter.post("/login", loginRateLimiter, controllers.loginController);
   authRouter.get("/me", requireAuth, controllers.meController);
+  authRouter.get("/session", controllers.sessionController);
   authRouter.post("/logout", controllers.logoutController);
   authRouter.post(
     "/forgot-password",

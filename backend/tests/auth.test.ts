@@ -165,6 +165,20 @@ test("Authentication HTTP integration flows", async (t) => {
   const baseUrl = `http://127.0.0.1:${port}`;
   const origin = "http://localhost:3000";
 
+  await t.test("GET /api/auth/session without session returns 200 authenticated:false", async () => {
+    const res = await fetch(`${baseUrl}/api/auth/session`, {
+      headers: { Origin: origin },
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as {
+      success: boolean;
+      data: { authenticated: boolean; admin: null };
+    };
+    assert.equal(body.success, true);
+    assert.equal(body.data.authenticated, false);
+    assert.equal(body.data.admin, null);
+  });
+
   await t.test("GET /api/auth/me without session returns 401", async () => {
     const res = await fetch(`${baseUrl}/api/auth/me`, {
       headers: { Origin: origin },

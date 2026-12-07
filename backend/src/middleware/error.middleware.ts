@@ -21,9 +21,15 @@ export function errorHandler(
     return;
   }
 
+  const message = err instanceof Error ? err.message : "Unknown error";
+  const cause =
+    err instanceof Error && "cause" in err && err.cause instanceof Error
+      ? err.cause.message
+      : undefined;
+
   console.error(
     "Unhandled backend error:",
-    err instanceof Error ? err.message : "Unknown error",
+    cause ? `${message} | Cause: ${cause}` : message,
   );
 
   res.status(500).json({

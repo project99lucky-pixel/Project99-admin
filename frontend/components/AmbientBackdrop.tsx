@@ -21,6 +21,7 @@ export function AmbientBackdrop({
             alt=""
             decorative
             variant="wheel"
+            loading="eager"
             className="absolute top-16 -right-10 sm:top-12 sm:-left-12 sm:right-auto lg:-top-8 lg:-left-10 w-52 h-52 sm:w-72 sm:h-72 lg:w-[400px] lg:h-[400px] object-cover rounded-xl opacity-40 sm:opacity-45 rotate-6 sm:-rotate-6 border border-gold-border/30 hero-glow"
           />
           <CasinoAssetImage
@@ -28,6 +29,7 @@ export function AmbientBackdrop({
             alt=""
             decorative
             variant="jackpot"
+            loading="eager"
             className="absolute bottom-16 -left-10 sm:bottom-12 sm:-right-12 sm:left-auto lg:-bottom-6 lg:-right-8 w-56 h-44 sm:w-80 sm:h-60 lg:w-[440px] lg:h-[330px] object-cover rounded-xl opacity-40 sm:opacity-45 -rotate-6 sm:rotate-6 border border-gold-border/30 hero-glow"
           />
         </>

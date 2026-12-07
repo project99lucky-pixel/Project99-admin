@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, LogOut } from "lucide-react";
-import { getCurrentAdmin, logoutAdmin } from "@/lib/auth";
+import { getOptionalSessionAdmin, logoutAdmin } from "@/lib/auth";
 import type { AdminProfile } from "@/lib/types";
 
 export function ActiveSessionBanner() {
@@ -15,7 +15,7 @@ export function ActiveSessionBanner() {
   useEffect(() => {
     let cancelled = false;
 
-    getCurrentAdmin().then((current) => {
+    getOptionalSessionAdmin().then((current) => {
       if (!cancelled) {
         setAdmin(current);
       }

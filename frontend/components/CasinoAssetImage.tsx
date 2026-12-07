@@ -4,11 +4,9 @@ import Image, { type StaticImageData } from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
-export const CASINO_HERO_EMBLEM_URL =
-  "https://lh3.googleusercontent.com/aida/ALJJyrBXb2hbtygru41yTMfqUHgTEmF0XrefkAscLMPxzCFr194m4F5uGEms6po7k1wdauvOPvuZKlFCaatnvE2CRK0cEZtL_33t6AizjD_Og2Fc7Dx3Ghtqm55kTW_ArrqDpzwd1MSB-wo_ZffussjbAy5YJCAOA5TbhdsJzuorvq0MeOQRT8zvdzxv-Te-igXbBterM_PmKfVyBKLlWDwgSJaSULEilGzVxwdPhC-IMiT739vjjMX7DWMnefNyaA";
+export const CASINO_HERO_EMBLEM_URL = "/CASINO_HERO_EMBLEM.jpeg";
 
-export const CASINO_TROPHY_JACKPOT_URL =
-  "https://lh3.googleusercontent.com/aida/ALJJyrAapo5wzha8_ij6lQxSnZkGuep-uNEKo1O0FyoEbExq47qZ6nHMqCCt3hTKTfFRuJ4i0Ag0FjkTSU2wjMiAXHksUwVFgqvvvdJaS_vM8B5ZB1JUa6u2VBADpyw58jURBUh6KfiwvrhUGIRhHZXffwZo9tYvkIEc1FZ1G713P06deh_lWUIBSBysVmsFLfFCrKPo12W7no0eNR19yau-mFTEwDJbgIZDTcrH4LeC5v6ZYYmGHw6gHLfXrhHmxHPdfg";
+export const CASINO_TROPHY_JACKPOT_URL = "/CASINO_TROPHY_JACKPOT.jpeg";
 
 interface CasinoAssetImageProps {
   src: string | StaticImageData;
@@ -16,6 +14,7 @@ interface CasinoAssetImageProps {
   className?: string;
   variant?: "wheel" | "jackpot";
   decorative?: boolean;
+  loading?: "eager" | "lazy";
 }
 
 export function CasinoAssetImage({
@@ -24,6 +23,7 @@ export function CasinoAssetImage({
   className,
   variant = "wheel",
   decorative = false,
+  loading,
 }: CasinoAssetImageProps) {
   const [failed, setFailed] = useState(false);
 
@@ -87,6 +87,7 @@ export function CasinoAssetImage({
       width={640}
       height={480}
       unoptimized
+      loading={loading}
       referrerPolicy="no-referrer"
       aria-hidden={decorative ? true : undefined}
       onError={() => setFailed(true)}

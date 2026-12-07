@@ -77,6 +77,7 @@ export async function loginAdmin(
   }
 }
 
+// Protected current-session check (returns 401 on backend if unauthenticated)
 export async function getCurrentAdmin(): Promise<AdminProfile | null> {
   try {
     const { data } = await authRequest<{ admin: AdminProfile }>(
@@ -87,6 +88,22 @@ export async function getCurrentAdmin(): Promise<AdminProfile | null> {
     );
 
     return data.admin;
+  } catch {
+    return null;
+  }
+}
+
+// Non-throwing session probe for public pages like login (avoids 401 console errors)
+export async function getOptionalSessionAdmin(): Promise<AdminProfile | null> {
+  try {
+    const { data } = await authRequest<{
+      authenticated: boolean;
+      admin: AdminProfile | null;
+    }>("/api/auth/session", {
+      method: "GET",
+    });
+
+    return data.authenticated ? data.admin : null;
   } catch {
     return null;
   }
