@@ -14,7 +14,7 @@ const envSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .default("lucky99_session"),
+    .default("LuckyZone247_session"),
   SESSION_SHORT_HOURS: z.coerce.number().positive().default(2),
   SESSION_LONG_HOURS: z.coerce.number().positive().default(8),
   RESET_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(30),

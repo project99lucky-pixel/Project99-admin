@@ -30,19 +30,20 @@ export function RoyalDrawBrand({
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden="true"
+          className="text-accent"
         >
           <path
             d="M12 2L15.5 8.5L22 12L15.5 15.5L12 22L8.5 15.5L2 12L8.5 8.5L12 2Z"
-            stroke="#FACC15"
+            stroke="currentColor"
             strokeWidth="1.75"
             strokeLinejoin="round"
           />
-          <circle cx="12" cy="12" r="2.75" fill="#FACC15" />
+          <circle cx="12" cy="12" r="2.75" fill="currentColor" />
         </svg>
       </div>
       <div className="flex flex-col">
         <span className="font-title text-title-lg text-on-surface whitespace-nowrap">
-          lucky99
+          LuckyZone247
         </span>
         {showSubtitle && (
           <span className="hidden sm:block font-label text-label-sm text-primary whitespace-nowrap">

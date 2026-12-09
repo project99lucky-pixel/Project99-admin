@@ -1,38 +1,40 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary: #4ADE80;
-  --color-on-primary: #032612;
-  --color-primary-container: #0E5A36;
+  --color-on-primary: #021A0D;
+  --color-primary-container: #083A22;
   --color-on-primary-container: #BBF7D0;
   --color-accent: #FACC15;
   --color-on-accent: #1A1400;
-  --color-accent-container: #3B2E05;
+  --color-accent-container: #2E2204;
   --color-on-accent-container: #FEF08A;
   --color-secondary: #A7F3D0;
-  --color-on-secondary: #06331D;
-  --color-secondary-container: #11472C;
+  --color-on-secondary: #042415;
+  --color-secondary-container: #0B3320;
   --color-on-secondary-container: #D1FAE5;
-  --color-background: #062415;
+  --color-background: #020B07;
   --color-on-background: #ECFDF5;
-  --color-surface: #062415;
-  --color-surface-container-lowest: #04180E;
-  --color-surface-container-low: #0A331F;
-  --color-surface-container: #0E4027;
-  --color-surface-container-high: #145233;
-  --color-surface-container-highest: #1C6942;
+  --color-surface: #020B07;
+  --color-surface-container-lowest: #010704;
+  --color-surface-container-low: #05160E;
+  --color-surface-container: #092216;
+  --color-surface-container-high: #0F3121;
+  --color-surface-container-highest: #16422D;
   --color-on-surface: #ECFDF5;
-  --color-on-surface-variant: #A7C7B5;
-  --color-outline: #5E8B73;
-  --color-outline-variant: #1F5C3B;
-  --color-gold-border: #CA9A14;
+  --color-on-surface-variant: #9BC0AC;
+  --color-outline: #4F7B64;
+  --color-outline-variant: #163C28;
+  --color-gold-border: #B88912;
   --color-success: #4ADE80;
-  --color-on-success: #032612;
+  --color-on-success: #021A0D;
   --color-warning: #FDE047;
   --color-on-warning: #291D00;
   --color-error: #FFB4AB;
   --color-on-error: #690005;
-  --color-error-container: #5C1414;
+  --color-error-container: #4A1010;
   --color-on-error-container: #FFDAD6;
 
   --radius-sm: 4px;
@@ -54,6 +56,65 @@
   --font-body: var(--font-instrument-sans), sans-serif;
   --font-label: var(--font-instrument-sans), sans-serif;
   --font-mono: var(--font-spline-mono), monospace;
+}
+
+:root,
+html.dark {
+  color-scheme: dark;
+  --glass-panel-bg: rgba(3, 15, 9, 0.84);
+  --glass-panel-shadow: 0 28px 56px -12px rgba(0, 0, 0, 0.92), inset 0 1px 0 0 rgba(250, 204, 21, 0.24), 0 0 48px -12px rgba(74, 222, 128, 0.16);
+  --glass-tile-bg: rgba(6, 24, 15, 0.78);
+  --glass-tile-shadow: 0 14px 30px -8px rgba(0, 0, 0, 0.78), inset 0 1px 0 0 rgba(187, 247, 208, 0.14);
+  --clay-btn-yellow-shadow: 0 12px 28px -4px rgba(250, 204, 21, 0.45), inset 0 2px 2px rgba(255, 255, 255, 0.7), inset 0 -4px 6px rgba(161, 98, 7, 0.6);
+  --clay-badge-shadow: 0 8px 18px -4px rgba(250, 204, 21, 0.3), inset 0 1px 1px rgba(254, 240, 138, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+  --clay-input-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(74, 222, 128, 0.14);
+  --hero-glow-shadow: 0 22px 54px -10px rgba(250, 204, 21, 0.28), 0 0 72px -12px rgba(74, 222, 128, 0.3), inset 0 1px 1px rgba(254, 240, 138, 0.3);
+}
+
+html.light {
+  color-scheme: light;
+  --color-primary: #15803D;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #DCFCE7;
+  --color-on-primary-container: #064E3B;
+  --color-accent: #A16207;
+  --color-on-accent: #FFFBEB;
+  --color-accent-container: #FEF3C7;
+  --color-on-accent-container: #78350F;
+  --color-secondary: #0F766E;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #D1FAE5;
+  --color-on-secondary-container: #064E3B;
+  --color-background: #F1F6F3;
+  --color-on-background: #0B2217;
+  --color-surface: #F1F6F3;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #E7F0EB;
+  --color-surface-container: #DCE9E1;
+  --color-surface-container-high: #CEE0D5;
+  --color-surface-container-highest: #BED6C8;
+  --color-on-surface: #0B2217;
+  --color-on-surface-variant: #3D5E4E;
+  --color-outline: #628272;
+  --color-outline-variant: #C2D7CB;
+  --color-gold-border: #D49B1A;
+  --color-success: #15803D;
+  --color-on-success: #FFFFFF;
+  --color-warning: #A16207;
+  --color-on-warning: #FFFFFF;
+  --color-error: #B91C1C;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FEE2E2;
+  --color-on-error-container: #7F1D1D;
+
+  --glass-panel-bg: rgba(255, 255, 255, 0.86);
+  --glass-panel-shadow: 0 20px 44px -14px rgba(11, 34, 23, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(212, 155, 26, 0.12);
+  --glass-tile-bg: rgba(255, 255, 255, 0.74);
+  --glass-tile-shadow: 0 10px 24px -10px rgba(11, 34, 23, 0.12), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  --clay-btn-yellow-shadow: 0 10px 22px -6px rgba(161, 98, 7, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -3px 5px rgba(78, 45, 0, 0.35);
+  --clay-badge-shadow: 0 6px 14px -4px rgba(161, 98, 7, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.75), inset 0 -2px 4px rgba(11, 34, 23, 0.08);
+  --clay-input-shadow: inset 0 2px 4px rgba(11, 34, 23, 0.07), 0 1px 0 rgba(255, 255, 255, 0.85);
+  --hero-glow-shadow: 0 18px 40px -12px rgba(161, 98, 7, 0.22), 0 0 36px -12px rgba(21, 128, 61, 0.18);
 }
 
 @layer utilities {
@@ -133,33 +194,33 @@
 }
 
 .glass-panel {
-  background: rgba(8, 42, 25, 0.72);
+  background: var(--glass-panel-bg);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
-  box-shadow: 0 28px 56px -12px rgba(4, 24, 14, 0.85), inset 0 1px 0 0 rgba(250, 204, 21, 0.3), 0 0 48px -10px rgba(74, 222, 128, 0.28);
+  box-shadow: var(--glass-panel-shadow);
 }
 
 .glass-tile {
-  background: rgba(12, 56, 34, 0.65);
+  background: var(--glass-tile-bg);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 14px 30px -8px rgba(4, 24, 14, 0.7), inset 0 1px 0 0 rgba(187, 247, 208, 0.22);
+  box-shadow: var(--glass-tile-shadow);
 }
 
 .clay-btn-yellow {
-  box-shadow: 0 12px 28px -4px rgba(250, 204, 21, 0.55), inset 0 2px 2px rgba(255, 255, 255, 0.75), inset 0 -4px 6px rgba(161, 98, 7, 0.6);
+  box-shadow: var(--clay-btn-yellow-shadow);
 }
 
 .clay-badge {
-  box-shadow: 0 8px 18px -4px rgba(250, 204, 21, 0.35), inset 0 1px 1px rgba(254, 240, 138, 0.4), inset 0 -2px 4px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--clay-badge-shadow);
 }
 
 .clay-input {
-  box-shadow: inset 0 3px 6px rgba(4, 24, 14, 0.82), 0 1px 0 rgba(74, 222, 128, 0.18);
+  box-shadow: var(--clay-input-shadow);
 }
 
 .hero-glow {
-  box-shadow: 0 22px 54px -10px rgba(250, 204, 21, 0.34), 0 0 72px -12px rgba(74, 222, 128, 0.38), inset 0 1px 1px rgba(254, 240, 138, 0.35);
+  box-shadow: var(--hero-glow-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {

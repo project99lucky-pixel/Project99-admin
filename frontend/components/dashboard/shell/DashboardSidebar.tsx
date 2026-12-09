@@ -98,14 +98,14 @@ export function DashboardSidebar({
                 "group relative flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 font-label text-label-md transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary border",
                 isCompact && "justify-center px-2 py-2.5",
                 isActive
-                  ? "bg-gradient-to-r from-accent/20 via-primary-container/50 to-surface-container-low/60 border-gold-border/75 text-on-surface shadow-[0_10px_24px_-10px_rgba(250,204,21,0.45)]"
+                  ? "bg-gradient-to-r from-accent/20 via-primary-container/50 to-surface-container-low/60 border-gold-border/75 text-on-surface shadow-sm dark:shadow-[0_10px_24px_-10px_rgba(250,204,21,0.45)]"
                   : "border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/70 hover:border-outline-variant/50",
               )}
             >
               {isActive && !isCompact && (
                 <span
                   aria-hidden="true"
-                  className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-accent shadow-[0_0_10px_rgba(250,204,21,0.8)]"
+                  className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-accent"
                 />
               )}
 
@@ -167,8 +167,8 @@ export function DashboardSidebar({
               href="/"
               className="flex items-center gap-3 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
             >
-              <span className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-accent via-accent to-warning text-on-accent clay-btn-yellow flex items-center justify-center font-display text-title-lg font-bold shrink-0">
-                99
+              <span className="relative w-10 h-10 rounded-xl bg-accent text-on-accent clay-btn-yellow flex items-center justify-center font-display text-title-lg font-bold shrink-0">
+                247
                 <span
                   aria-hidden="true"
                   className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-primary border-2 border-surface-container-lowest"
@@ -177,7 +177,7 @@ export function DashboardSidebar({
               {!isCompact && (
                 <div className="flex flex-col min-w-0">
                   <span className="font-title text-title-lg tracking-wide text-on-surface whitespace-nowrap leading-tight">
-                    LUCKY <span className="text-accent">99</span>
+                    LUCKY ZONE <span className="text-accent">247</span>
                   </span>
                   <span className="font-mono text-[10px] tracking-[0.22em] text-primary uppercase whitespace-nowrap">
                     Command Center
@@ -226,7 +226,7 @@ export function DashboardSidebar({
           <div className={cn("px-3.5 pt-3.5", isCompact && "px-2.5")}>
             <div
               className={cn(
-                "rounded-xl bg-gradient-to-br from-surface-container-high/80 via-surface-container/65 to-surface-container-lowest/90 border border-gold-border/45 shadow-[inset_0_1px_0_rgba(254,240,138,0.22)]",
+                "rounded-xl bg-gradient-to-br from-surface-container-high/80 via-surface-container/65 to-surface-container-lowest/90 border border-gold-border/45 shadow-sm",
                 isCompact
                   ? "p-2 flex flex-col items-center gap-1"
                   : "p-3 flex flex-col gap-2.5",
@@ -324,7 +324,7 @@ export function DashboardSidebar({
             <div className="rounded-lg bg-surface-container-lowest/70 border border-outline-variant/50 px-2.5 py-1.5 flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(74,222,128,0.85)]"
+                  className="w-2 h-2 rounded-full bg-primary"
                   aria-hidden="true"
                 />
                 <span>{admin.environmentTag}</span>

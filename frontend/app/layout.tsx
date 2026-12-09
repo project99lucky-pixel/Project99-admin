@@ -4,6 +4,7 @@ import {
   Spline_Sans_Mono,
   Wix_Madefor_Display,
 } from "next/font/google";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
 const wixDisplay = Wix_Madefor_Display({
@@ -28,19 +29,21 @@ const splineMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "lucky99 Admin | Operations Suite",
+  title: "LuckyZone247 Admin | Operations Suite",
   description:
-    "lucky99 Operations Suite — Admin portal for lucky draw schedules, prize pools, and payout audits.",
+    "LuckyZone247 Operations Suite — Admin portal for lucky draw schedules, prize pools, and payout audits.",
   openGraph: {
-    title: "lucky99 Admin | Operations Suite",
+    title: "LuckyZone247 Admin | Operations Suite",
     description:
-      "lucky99 Operations Suite — Admin portal for lucky draw schedules, prize pools, and payout audits.",
+      "LuckyZone247 Operations Suite — Admin portal for lucky draw schedules, prize pools, and payout audits.",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
   },
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem("LuckyZone247_theme");var t=s==="light"||s==="dark"?s:"dark";var r=document.documentElement;r.classList.remove("light","dark");r.classList.add(t);}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -50,10 +53,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${wixDisplay.variable} ${instrumentSans.variable} ${splineMono.variable}`}
+      suppressHydrationWarning
+      className={`${wixDisplay.variable} ${instrumentSans.variable} ${splineMono.variable} dark`}
     >
-      <body className="bg-surface text-on-surface font-body antialiased relative overflow-x-hidden min-h-screen">
-        {children}
+      <body className="bg-surface text-on-surface font-body antialiased relative overflow-x-hidden min-h-screen transition-colors duration-200">
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

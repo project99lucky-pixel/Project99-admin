@@ -1,6 +1,7 @@
 "use client";
 
 import { LogOut, Menu, ShieldCheck } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { AdminProfile } from "@/lib/types";
 
 interface DashboardHeaderProps {
@@ -40,7 +41,7 @@ export function DashboardHeader({
             <div className="flex items-center gap-2 min-w-0">
               <span
                 aria-hidden="true"
-                className="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(74,222,128,0.85)] shrink-0"
+                className="w-2 h-2 rounded-full bg-primary shrink-0"
               />
               <h1 className="font-headline text-title-lg sm:text-headline-md text-on-surface truncate">
                 {sectionTitle}
@@ -50,6 +51,8 @@ export function DashboardHeader({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <ThemeToggle />
+
           <span className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-lowest/75 clay-input border border-primary/40 font-mono text-label-sm text-primary">
             <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
             <span>{admin.environmentTag}</span>

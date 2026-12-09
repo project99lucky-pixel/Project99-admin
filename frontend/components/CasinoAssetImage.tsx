@@ -48,31 +48,39 @@ export function CasinoAssetImage({
         >
           {variant === "wheel" ? (
             <>
-              <circle cx="24" cy="24" r="18" stroke="#FACC15" strokeWidth="2" />
+              <circle cx="24" cy="24" r="18" stroke="currentColor" strokeWidth="2" />
               <circle
                 cx="24"
                 cy="24"
                 r="11"
-                stroke="#4ADE80"
+                className="text-primary"
+                stroke="currentColor"
                 strokeWidth="1.75"
               />
               <path
                 d="M24 6V42M6 24H42M11.3 11.3L36.7 36.7M36.7 11.3L11.3 36.7"
-                stroke="#FACC15"
+                stroke="currentColor"
                 strokeOpacity="0.65"
                 strokeWidth="1.4"
               />
-              <circle cx="24" cy="24" r="4" fill="#FACC15" />
+              <circle cx="24" cy="24" r="4" fill="currentColor" />
             </>
           ) : (
             <>
               <path
                 d="M24 6L29.5 17.5L42 19.3L33 28.1L35.1 40.5L24 34.6L12.9 40.5L15 28.1L6 19.3L18.5 17.5L24 6Z"
-                stroke="#FACC15"
+                stroke="currentColor"
                 strokeWidth="2"
                 strokeLinejoin="round"
               />
-              <circle cx="24" cy="24" r="5" fill="#4ADE80" fillOpacity="0.85" />
+              <circle
+                cx="24"
+                cy="24"
+                r="5"
+                className="text-primary"
+                fill="currentColor"
+                fillOpacity="0.85"
+              />
             </>
           )}
         </svg>

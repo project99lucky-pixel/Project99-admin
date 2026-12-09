@@ -3,6 +3,7 @@ import { CasinoAssetImage } from "@/components/CasinoAssetImage";
 import CASINO_HERO_EMBLEM from "@/public/CASINO_HERO_EMBLEM.jpeg";
 import CASINO_TROPHY_JACKPOT from "@/public/CASINO_TROPHY_JACKPOT.jpeg";
 import { RoyalDrawBrand } from "@/components/RoyalDrawBrand";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 // login page left side div
 export function LoginShowcase() {
@@ -11,15 +12,18 @@ export function LoginShowcase() {
       <header className="flex flex-wrap items-center justify-between gap-gutter-sm sm:gap-gutter-md">
         <RoyalDrawBrand />
 
-        <span
-          role="status"
-          className="inline-flex items-center gap-gutter-xs px-2.5 lg:px-3.5 py-1 lg:py-1.5 rounded-full bg-accent-container border border-gold-border text-on-accent-container clay-badge shrink-0"
-        >
-          <ShieldCheck className="size-3.5 text-accent" aria-hidden="true" />
-          <span className="font-label text-label-md whitespace-nowrap">
-            Admin Portal
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle compact />
+          <span
+            role="status"
+            className="inline-flex items-center gap-gutter-xs px-2.5 lg:px-3.5 py-1 lg:py-1.5 rounded-full bg-accent-container border border-gold-border text-on-accent-container clay-badge shrink-0"
+          >
+            <ShieldCheck className="size-3.5 text-accent" aria-hidden="true" />
+            <span className="font-label text-label-md whitespace-nowrap">
+              Admin Portal
+            </span>
           </span>
-        </span>
+        </div>
       </header>
 
       {/* Mobile Asset Pair (<640px) */}

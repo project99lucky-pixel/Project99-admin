@@ -68,7 +68,7 @@ export function DashboardShell({
               <div className="xl:col-span-7 rounded-2xl glass-panel border border-gold-border/45 bg-gradient-to-br from-primary-container/25 via-transparent to-accent-container/15 p-5 sm:p-6 flex flex-col justify-between gap-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-start gap-3.5 min-w-0">
-                    <span className="w-11 h-11 rounded-xl bg-gradient-to-br from-accent via-accent to-warning text-on-accent clay-btn-yellow flex items-center justify-center shrink-0">
+                    <span className="w-11 h-11 rounded-xl bg-accent text-on-accent clay-btn-yellow flex items-center justify-center shrink-0">
                       <ActiveIcon className="size-5" aria-hidden="true" />
                     </span>
                     <div className="flex flex-col gap-1 min-w-0">
