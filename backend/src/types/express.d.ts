@@ -11,6 +11,7 @@ export interface PublicAdminProfile {
 
 export interface AuthenticatedSessionInfo {
   id: string;
+  adminId: string;
   expiresAt: Date;
   keepActive: boolean;
 }

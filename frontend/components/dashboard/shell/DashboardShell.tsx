@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
-import type { AdminProfile } from "@/lib/types";
+import { getPlatformStatus } from "@/lib/platform";
+import type { AdminProfile, PlatformStatus } from "@/lib/types";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSidebar } from "./DashboardSidebar";
 import {
@@ -25,6 +26,33 @@ export function DashboardShell({
     useState<DashboardSectionId>("command-center");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [platform, setPlatform] = useState<PlatformStatus | null>(null);
+  const [platformError, setPlatformError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPlatformStatus() {
+      const result = await getPlatformStatus();
+      if (cancelled) return;
+      if (result.success && result.data) {
+        setPlatform(result.data);
+        setPlatformError(null);
+      } else {
+        setPlatformError(result.message ?? "Unable to load schedule.");
+      }
+    }
+
+    void loadPlatformStatus();
+    const intervalId = window.setInterval(() => {
+      void loadPlatformStatus();
+    }, 60_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   const currentNav =
     DASHBOARD_NAV_ITEMS.find((item) => item.id === activeSection) ??
@@ -53,9 +81,15 @@ export function DashboardShell({
           <DashboardHeader
             admin={admin}
             sectionTitle={currentNav.label}
+            platform={platform}
+            platformError={platformError}
             signingOut={signingOut}
             onOpenMobileNav={() => setMobileNavOpen(true)}
             onSignOut={onSignOut}
+            onPlatformUpdated={(next) => {
+              setPlatform(next);
+              setPlatformError(null);
+            }}
           />
 
           <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-5 flex flex-col gap-4 lg:gap-5">

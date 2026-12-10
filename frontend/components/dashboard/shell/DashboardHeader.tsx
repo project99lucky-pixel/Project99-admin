@@ -1,88 +1,271 @@
 "use client";
 
-import { LogOut, Menu, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import {
+  Clock,
+  LogOut,
+  Menu,
+  PauseCircle,
+  Pencil,
+  PlayCircle,
+} from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import type { AdminProfile } from "@/lib/types";
+import type { AdminProfile, PlatformStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import {
+  PlatformPauseModal,
+  PlatformTimingModal,
+} from "./PlatformControlsModals";
 
 interface DashboardHeaderProps {
   admin: AdminProfile;
   sectionTitle: string;
+  platform: PlatformStatus | null;
+  platformError: string | null;
   signingOut: boolean;
   onOpenMobileNav: () => void;
   onSignOut: () => void;
+  onPlatformUpdated: (next: PlatformStatus) => void;
+}
+
+function formatTime12h(hhmm: string): string {
+  const [hhStr, mmStr] = hhmm.split(":");
+  const hh = Number(hhStr ?? 0);
+  const mm = mmStr ?? "00";
+  const period = hh >= 12 ? "PM" : "AM";
+  const hour12 = hh % 12 === 0 ? 12 : hh % 12;
+  return `${hour12}:${mm} ${period}`;
 }
 
 export function DashboardHeader({
   admin,
   sectionTitle,
+  platform,
+  platformError,
   signingOut,
   onOpenMobileNav,
   onSignOut,
+  onPlatformUpdated,
 }: DashboardHeaderProps) {
+  const [pauseModalOpen, setPauseModalOpen] = useState(false);
+  const [timingModalOpen, setTimingModalOpen] = useState(false);
+
+  const isSuper = admin.role === "super";
+
+  const statusLabel = platform
+    ? platform.isPaused
+      ? "PAUSED"
+      : platform.withinSchedule
+        ? "OPEN"
+        : "CLOSED"
+    : platformError
+      ? "OFFLINE"
+      : "LOADING";
+
+  const statusStyles = !platform
+    ? "border-outline-variant/70 text-on-surface-variant"
+    : platform.isPaused
+      ? "border-error/50 bg-error-container/50 text-on-error-container"
+      : platform.withinSchedule
+        ? "border-primary/50 bg-primary-container/50 text-on-primary-container"
+        : "border-gold-border/60 bg-accent-container/50 text-on-accent-container";
+
+  const dotColor = !platform
+    ? "bg-outline"
+    : platform.isPaused
+      ? "bg-error"
+      : platform.withinSchedule
+        ? "bg-primary"
+        : "bg-accent";
+
+  const hoursLabel = platform
+    ? `${formatTime12h(platform.openingTime)} – ${formatTime12h(platform.closingTime)}`
+    : platformError
+      ? "Schedule unavailable"
+      : "Checking schedule...";
+
+  function renderTimingBadge(compactMobile: boolean) {
+    const content = (
+      <>
+        <span
+          aria-hidden="true"
+          className={cn("w-2 h-2 rounded-full shrink-0", dotColor)}
+        />
+        <span className="font-mono text-[11px] font-semibold tracking-wider shrink-0">
+          {statusLabel}
+        </span>
+        <span className="text-outline shrink-0" aria-hidden="true">
+          ·
+        </span>
+        <Clock className="size-3.5 shrink-0 opacity-80" aria-hidden="true" />
+        <span className="font-mono text-[11px] whitespace-nowrap truncate">
+          {hoursLabel}
+        </span>
+        {isSuper && platform && (
+          <Pencil
+            className="size-3 shrink-0 opacity-65 ml-0.5"
+            aria-hidden="true"
+          />
+        )}
+      </>
+    );
+
+    if (isSuper && platform) {
+      return (
+        <button
+          type="button"
+          onClick={() => setTimingModalOpen(true)}
+          title="Edit platform opening & closing hours"
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-xl clay-input border transition-colors hover:border-gold-border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+            compactMobile
+              ? "w-full justify-between px-3 py-1.5"
+              : "px-3 py-1.5",
+            statusStyles,
+          )}
+        >
+          {compactMobile ? (
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              {content}
+            </span>
+          ) : (
+            content
+          )}
+        </button>
+      );
+    }
+
+    return (
+      <div
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-xl clay-input border",
+          compactMobile ? "w-full justify-center px-3 py-1.5" : "px-3 py-1.5",
+          statusStyles,
+        )}
+      >
+        {content}
+      </div>
+    );
+  }
+
   return (
-    <div className="sticky top-0 z-30 px-3 sm:px-5 lg:px-6 pt-3">
-      <header className="rounded-2xl glass-panel border border-gold-border/40 bg-gradient-to-r from-primary-container/20 via-transparent to-accent-container/10 px-4 sm:px-5 h-16 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onOpenMobileNav}
-            aria-label="Open navigation menu"
-            className="lg:hidden w-10 h-10 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80 inline-flex items-center justify-center text-on-surface hover:border-gold-border/70 transition-colors shrink-0 cursor-pointer"
-          >
-            <Menu className="size-5 text-accent" aria-hidden="true" />
-          </button>
+    <>
+      <div className="sticky top-0 z-30 px-3 sm:px-5 lg:px-6 pt-3">
+        <header className="rounded-2xl glass-panel border border-gold-border/40 bg-gradient-to-r from-primary-container/20 via-transparent to-accent-container/10 px-3.5 sm:px-5">
+          {/* Primary Header Row */}
+          <div className="h-16 flex items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={onOpenMobileNav}
+                aria-label="Open navigation menu"
+                className="lg:hidden w-10 h-10 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80 inline-flex items-center justify-center text-on-surface hover:border-gold-border/70 transition-colors shrink-0 cursor-pointer"
+              >
+                <Menu className="size-5 text-accent" aria-hidden="true" />
+              </button>
 
-          <div className="flex flex-col min-w-0">
-            <div className="hidden sm:flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] uppercase text-outline">
-              <span>Command Center</span>
-              <span aria-hidden="true">/</span>
-              <span className="text-primary">{sectionTitle}</span>
+              <div className="flex flex-col min-w-0">
+                <div className="hidden sm:flex items-center gap-1.5 font-mono text-[10px] tracking-[0.16em] uppercase text-outline">
+                  <span>Command Center</span>
+                  <span aria-hidden="true">/</span>
+                  <span className="text-primary truncate">{sectionTitle}</span>
+                </div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className={cn("w-2 h-2 rounded-full shrink-0", dotColor)}
+                  />
+                  <h1 className="font-headline text-title-lg sm:text-headline-md text-on-surface truncate">
+                    {sectionTitle}
+                  </h1>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                aria-hidden="true"
-                className="w-2 h-2 rounded-full bg-primary shrink-0"
-              />
-              <h1 className="font-headline text-title-lg sm:text-headline-md text-on-surface truncate">
-                {sectionTitle}
-              </h1>
+
+            {/* Right Controls */}
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Desktop/Tablet Timing Badge */}
+              <div className="hidden md:flex">{renderTimingBadge(false)}</div>
+
+              {/* Global Platform Pause / Resume Control */}
+              <button
+                type="button"
+                disabled={!isSuper || !platform}
+                onClick={() => setPauseModalOpen(true)}
+                title={
+                  !isSuper
+                    ? "Only Super Admins can pause or resume the platform"
+                    : platform?.isPaused
+                      ? "Resume entire platform"
+                      : "Pause entire platform"
+                }
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl font-label text-label-md whitespace-nowrap transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer",
+                  platform?.isPaused
+                    ? "bg-primary text-on-primary border-primary/70 hover:bg-on-primary-container hover:text-on-primary"
+                    : "bg-error-container/80 border-error/50 text-on-error-container hover:bg-error hover:text-on-error",
+                )}
+              >
+                {platform?.isPaused ? (
+                  <PlayCircle className="size-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <PauseCircle className="size-4 shrink-0" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">
+                  {platform?.isPaused ? "Resume" : "Pause"}
+                </span>
+              </button>
+
+              {/* Theme Toggle */}
+              <ThemeToggle compact />
+
+              {/* Sign Out / Switch Account */}
+              <button
+                type="button"
+                onClick={onSignOut}
+                disabled={signingOut}
+                title="Sign Out / Switch Account"
+                aria-label="Sign Out / Switch Account"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80 text-on-surface hover:border-gold-border/70 font-label text-label-md whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <LogOut
+                  className="size-4 text-accent shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="hidden xl:inline">
+                  {signingOut ? "Signing out..." : "Sign Out / Switch"}
+                </span>
+                <span className="hidden sm:inline xl:hidden">
+                  {signingOut ? "Signing out..." : "Sign out"}
+                </span>
+              </button>
             </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <ThemeToggle />
-
-          <span className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-lowest/75 clay-input border border-primary/40 font-mono text-label-sm text-primary">
-            <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
-            <span>{admin.environmentTag}</span>
-          </span>
-
-          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/70">
-            <span className="font-mono text-label-sm text-accent">
-              {admin.userId}
-            </span>
-            <span className="text-outline" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-label text-label-md text-on-surface">
-              {admin.role === "super" ? "Super Admin" : "Regional Admin"}
-            </span>
+          {/* Mobile Timing Strip (<md) so Open/Closed & Hours remain visible */}
+          <div className="md:hidden pb-2.5 pt-0.5 border-t border-outline-variant/45">
+            {renderTimingBadge(true)}
           </div>
+        </header>
+      </div>
 
-          <button
-            type="button"
-            onClick={onSignOut}
-            disabled={signingOut}
-            className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80 text-on-surface hover:border-gold-border/70 font-label text-label-md whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <LogOut className="size-4 text-accent" aria-hidden="true" />
-            <span className="hidden sm:inline">
-              {signingOut ? "Signing out..." : "Sign out"}
-            </span>
-          </button>
-        </div>
-      </header>
-    </div>
+      {pauseModalOpen && platform && (
+        <PlatformPauseModal
+          open={pauseModalOpen}
+          platform={platform}
+          onClose={() => setPauseModalOpen(false)}
+          onUpdated={onPlatformUpdated}
+        />
+      )}
+
+      {timingModalOpen && platform && (
+        <PlatformTimingModal
+          open={timingModalOpen}
+          platform={platform}
+          onClose={() => setTimingModalOpen(false)}
+          onUpdated={onPlatformUpdated}
+        />
+      )}
+    </>
   );
 }

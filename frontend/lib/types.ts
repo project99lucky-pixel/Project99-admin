@@ -90,3 +90,17 @@ export type AuthResult<T> = {
   data?: T;
   message?: string;
 };
+
+export type EffectivePlatformStatus = "OPEN" | "CLOSED" | "PAUSED";
+
+export interface PlatformStatus {
+  isPaused: boolean;
+  isOpen: boolean;
+  withinSchedule: boolean;
+  effectiveStatus: EffectivePlatformStatus;
+  openingTime: string;
+  closingTime: string;
+  timezone: string;
+  pauseReason: string | null;
+  updatedAt: string;
+}

@@ -315,6 +315,7 @@ export function createAuthService(repo: AuthRepository = drizzleAuthRepository) 
         admin: toPublicAdminProfile(admin),
         session: {
           id: session.id,
+          adminId: admin.id,
           expiresAt: session.expiresAt,
           keepActive: session.keepActive,
         },

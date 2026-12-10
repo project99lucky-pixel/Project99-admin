@@ -7,9 +7,17 @@ import {
   notFoundHandler,
 } from "./middleware/error.middleware.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
+import { createPlatformRouter } from "./routes/platform.routes.js";
 import { createAuthService, type AuthService } from "./services/auth.service.js";
+import {
+  createPlatformService,
+  type PlatformService,
+} from "./services/platform.service.js";
 
-export function createApp(authService: AuthService = createAuthService()) {
+export function createApp(
+  authService: AuthService = createAuthService(),
+  platformService: PlatformService = createPlatformService(),
+) {
   const app = express();
 
   if (env.trustProxy) {
@@ -36,6 +44,7 @@ export function createApp(authService: AuthService = createAuthService()) {
   });
 
   app.use("/api/auth", createAuthRouter(authService));
+  app.use("/api/platform", createPlatformRouter(platformService, authService));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
