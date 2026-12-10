@@ -203,7 +203,7 @@ export function DashboardHeader({
                   "inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl font-label text-label-md whitespace-nowrap transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer",
                   platform?.isPaused
                     ? "bg-primary text-on-primary border-primary/70 hover:bg-on-primary-container hover:text-on-primary"
-                    : "bg-error-container/80 border-error/50 text-on-error-container hover:bg-error hover:text-on-error",
+                    : "bg-red-600 text-white border-red-500/80 hover:bg-red-700 shadow-[0_10px_22px_-6px_rgba(220,38,38,0.55),inset_0_1px_1px_rgba(255,255,255,0.28)]",
                 )}
               >
                 {platform?.isPaused ? (

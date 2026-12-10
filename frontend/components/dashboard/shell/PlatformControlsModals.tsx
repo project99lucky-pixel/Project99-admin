@@ -112,7 +112,7 @@ export function PlatformPauseModal({
             className={cn(
               "px-4 py-2.5 rounded-md font-label text-label-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer",
               targetPaused
-                ? "bg-error-container border border-error/60 text-on-error-container hover:bg-error hover:text-on-error"
+                ? "bg-red-600 border border-red-500/80 text-white hover:bg-red-700 shadow-[0_10px_22px_-6px_rgba(220,38,38,0.5)]"
                 : "bg-primary text-on-primary hover:bg-on-primary-container",
             )}
           >
