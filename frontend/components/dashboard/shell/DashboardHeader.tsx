@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Clock,
   LogOut,
@@ -28,13 +28,22 @@ interface DashboardHeaderProps {
   onPlatformUpdated: (next: PlatformStatus) => void;
 }
 
-function formatTime12h(hhmm: string): string {
-  const [hhStr, mmStr] = hhmm.split(":");
-  const hh = Number(hhStr ?? 0);
-  const mm = mmStr ?? "00";
-  const period = hh >= 12 ? "PM" : "AM";
-  const hour12 = hh % 12 === 0 ? 12 : hh % 12;
-  return `${hour12}:${mm} ${period}`;
+function formatClockInTimezone(now: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(now);
+  } catch {
+    return "--:--:--";
+  }
+}
+
+function formatTime24hShort(hhmm: string): string {
+  return hhmm;
 }
 
 export function DashboardHeader({
@@ -49,6 +58,12 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   const [pauseModalOpen, setPauseModalOpen] = useState(false);
   const [timingModalOpen, setTimingModalOpen] = useState(false);
+  const [clockNow, setClockNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setClockNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const isSuper = admin.role === "super";
 
@@ -78,8 +93,12 @@ export function DashboardHeader({
         ? "bg-primary"
         : "bg-accent";
 
+  const activeTimezone = platform?.timezone ?? "Asia/Kolkata";
+  const liveClockText = formatClockInTimezone(clockNow, activeTimezone);
+  const tzShort = activeTimezone === "Asia/Kolkata" ? "IST" : activeTimezone;
+
   const hoursLabel = platform
-    ? `${formatTime12h(platform.openingTime)} – ${formatTime12h(platform.closingTime)}`
+    ? `${formatTime24hShort(platform.openingTime)}–${formatTime24hShort(platform.closingTime)} ${statusLabel}`
     : platformError
       ? "Schedule unavailable"
       : "Checking schedule...";
@@ -87,23 +106,21 @@ export function DashboardHeader({
   function renderTimingBadge(compactMobile: boolean) {
     const content = (
       <>
+        <Clock className="size-3.5 text-accent shrink-0" aria-hidden="true" />
+        <span className="font-mono text-[11px] text-on-surface tabular-nums shrink-0">
+          {liveClockText} {tzShort}
+        </span>
         <span
-          aria-hidden="true"
-          className={cn("w-2 h-2 rounded-full shrink-0", dotColor)}
-        />
-        <span className="font-mono text-[11px] font-semibold tracking-wider shrink-0">
-          {statusLabel}
-        </span>
-        <span className="text-outline shrink-0" aria-hidden="true">
-          ·
-        </span>
-        <Clock className="size-3.5 shrink-0 opacity-80" aria-hidden="true" />
-        <span className="font-mono text-[11px] whitespace-nowrap truncate">
+          className={cn(
+            "px-2 py-0.5 rounded-full border font-mono text-[10px] font-semibold whitespace-nowrap",
+            statusStyles,
+          )}
+        >
           {hoursLabel}
         </span>
         {isSuper && platform && (
           <Pencil
-            className="size-3 shrink-0 opacity-65 ml-0.5"
+            className="size-3 shrink-0 text-on-surface-variant opacity-70"
             aria-hidden="true"
           />
         )}
@@ -117,20 +134,13 @@ export function DashboardHeader({
           onClick={() => setTimingModalOpen(true)}
           title="Edit platform opening & closing hours"
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-xl clay-input border transition-colors hover:border-gold-border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+            "inline-flex items-center gap-2 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80 transition-colors hover:border-gold-border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
             compactMobile
               ? "w-full justify-between px-3 py-1.5"
               : "px-3 py-1.5",
-            statusStyles,
           )}
         >
-          {compactMobile ? (
-            <span className="inline-flex items-center gap-1.5 min-w-0">
-              {content}
-            </span>
-          ) : (
-            content
-          )}
+          {content}
         </button>
       );
     }
@@ -138,9 +148,10 @@ export function DashboardHeader({
     return (
       <div
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-xl clay-input border",
-          compactMobile ? "w-full justify-center px-3 py-1.5" : "px-3 py-1.5",
-          statusStyles,
+          "inline-flex items-center gap-2 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80",
+          compactMobile
+            ? "w-full justify-between px-3 py-1.5"
+            : "px-3 py-1.5",
         )}
       >
         {content}

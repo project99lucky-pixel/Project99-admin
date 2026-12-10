@@ -2,7 +2,7 @@ export { cn } from "cn";
 
 const inrFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
-  currency: "USD",
+  currency: "INR",
   maximumFractionDigits: 0,
 });
 

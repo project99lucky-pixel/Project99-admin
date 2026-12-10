@@ -15,6 +15,20 @@
       "when": 1796930337983,
       "tag": "0001_tough_toro",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796932538366,
+      "tag": "0002_vengeful_lilandra",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796933911827,
+      "tag": "0003_harsh_dexter_bennett",
+      "breakpoints": true
     }
   ]
 }

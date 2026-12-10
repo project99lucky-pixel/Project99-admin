@@ -104,3 +104,95 @@ export interface PlatformStatus {
   pauseReason: string | null;
   updatedAt: string;
 }
+
+export type RiskLevel = "safe" | "moderate" | "high";
+
+export interface GameSummary {
+  id: string;
+  name: string;
+  slug: string;
+  minNumber: number;
+  maxNumber: number;
+  payoutMultiplier: number;
+  roundDurationSeconds: number;
+}
+
+export interface NumberExposureItem {
+  numberValue: number;
+  totalStakeInr: number;
+  potentialPayoutInr: number;
+  betCount: number;
+  houseNetInr: number;
+  riskLevel: RiskLevel;
+}
+
+export interface ProfitableSuggestion {
+  numberValue: number;
+  totalStakeInr: number;
+  potentialPayoutInr: number;
+  betCount: number;
+  houseNetInr: number;
+  marginPercent: number;
+  rationale: string;
+}
+
+export interface CashflowBucket {
+  label: string;
+  kind:
+    | "incoming_pool"
+    | "incoming_topup"
+    | "outgoing_payout"
+    | "outgoing_withdrawal";
+  amountInr: number;
+  incomingInr: number;
+  outgoingPayoutsInr: number;
+  outgoingWithdrawalsInr: number;
+  totalOutgoingInr: number;
+  netProfitInr: number;
+}
+
+export interface CommandCenterSnapshot {
+  games: GameSummary[];
+  selectedGame: GameSummary | null;
+  round: {
+    id: string;
+    roundNumber: number;
+    roundCode: string;
+    status: string;
+    opensAt: string;
+    closesAt: string;
+    serverTime: string;
+  } | null;
+  summary: {
+    totalPoolInr: number;
+    activeSlots: number;
+    totalSlots: number;
+    totalBets: number;
+    payoutMultiplier: number;
+    houseSafeNumber: {
+      numberValue: number;
+      potentialPayoutInr: number;
+      houseNetInr: number;
+      betCount: number;
+      safeCount: number;
+    } | null;
+    peakLiability: {
+      numberValue: number;
+      totalStakeInr: number;
+      potentialPayoutInr: number;
+      houseNetInr: number;
+      excessLiabilityInr: number;
+      betCount: number;
+    } | null;
+  };
+  numberExposure: NumberExposureItem[];
+  suggestions: ProfitableSuggestion[];
+  cashflow: {
+    totalIncomingInr: number;
+    totalOutgoingInr: number;
+    totalPayoutsInr: number;
+    totalWithdrawalsInr: number;
+    netProfitInr: number;
+    series: CashflowBucket[];
+  };
+}

@@ -7,8 +7,13 @@ import {
   notFoundHandler,
 } from "./middleware/error.middleware.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
+import { createCommandCenterRouter } from "./routes/command-center.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
 import { createAuthService, type AuthService } from "./services/auth.service.js";
+import {
+  createCommandCenterService,
+  type CommandCenterService,
+} from "./services/command-center.service.js";
 import {
   createPlatformService,
   type PlatformService,
@@ -17,6 +22,7 @@ import {
 export function createApp(
   authService: AuthService = createAuthService(),
   platformService: PlatformService = createPlatformService(),
+  commandCenterService: CommandCenterService = createCommandCenterService(),
 ) {
   const app = express();
 
@@ -45,6 +51,10 @@ export function createApp(
 
   app.use("/api/auth", createAuthRouter(authService));
   app.use("/api/platform", createPlatformRouter(platformService, authService));
+  app.use(
+    "/api/command-center",
+    createCommandCenterRouter(commandCenterService, authService),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);
