@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { LiveCommandCenter } from "@/components/dashboard/command-center/LiveCommandCenter";
+import { ResultControlPanel } from "@/components/dashboard/result-control/ResultControlPanel";
 import { getPlatformStatus } from "@/lib/platform";
 import type { AdminProfile, PlatformStatus } from "@/lib/types";
 import { DashboardHeader } from "./DashboardHeader";
@@ -113,6 +114,11 @@ export function DashboardShell({
                 admin={admin}
                 onOpenResultControl={handleOpenResultControl}
               />
+            ) : activeSection === "result-control" ? (
+              <ResultControlPanel
+                admin={admin}
+                initialContext={resultControlContext}
+              />
             ) : (
               <>
                 {/* Top Row: Featured Section Vault + 2x2 KPI Slots */}
@@ -145,22 +151,6 @@ export function DashboardShell({
                           <p className="font-body text-body-md text-on-surface-variant">
                             {currentNav.description}
                           </p>
-                          {activeSection === "result-control" &&
-                            resultControlContext && (
-                              <div className="mt-1 inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-lg bg-accent-container/80 border border-gold-border/60 font-mono text-label-sm text-accent w-fit">
-                                <span>Game: {resultControlContext.gameId}</span>
-                                {resultControlContext.numberValue !==
-                                  undefined && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span>
-                                      Selected Number: #
-                                      {resultControlContext.numberValue}
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                            )}
                         </div>
                       </div>
 

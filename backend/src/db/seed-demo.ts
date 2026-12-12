@@ -15,9 +15,19 @@ interface DemoGameSeed {
   maxNumber: number;
   payoutMultiplier: number;
   roundDurationSeconds: number;
+  fallbackStrategy: string;
   roundNumber: number;
   roundCode: string;
   minutesRemaining: number;
+  history: Array<{
+    roundNumber: number;
+    roundCode: string;
+    winningNumber: number;
+    declarationMode: "Auto-Fallback" | "Manual Override";
+    totalPoolInr: number;
+    payoutInr: number;
+    minutesAgo: number;
+  }>;
   stakes: Array<{ numberValue: number; totalStakeInr: number; betCount: number }>;
   cashflow: Array<{
     bucketLabel: string;
@@ -69,9 +79,30 @@ const DEMO_GAMES: DemoGameSeed[] = [
     maxNumber: 9,
     payoutMultiplier: 9,
     roundDurationSeconds: 900,
+    fallbackStrategy: "random_profitable",
     roundNumber: 12,
     roundCode: "LD-20261211-12",
-    minutesRemaining: 12,
+    minutesRemaining: 14,
+    history: [
+      {
+        roundNumber: 11,
+        roundCode: "LD-20261211-11",
+        winningNumber: 7,
+        declarationMode: "Manual Override",
+        totalPoolInr: 184200,
+        payoutInr: 98100,
+        minutesAgo: 40,
+      },
+      {
+        roundNumber: 10,
+        roundCode: "LD-20261211-10",
+        winningNumber: 3,
+        declarationMode: "Auto-Fallback",
+        totalPoolInr: 162450,
+        payoutInr: 74700,
+        minutesAgo: 70,
+      },
+    ],
     stakes: [
       { numberValue: 0, totalStakeInr: 66040, betCount: 164 },
       { numberValue: 1, totalStakeInr: 40970, betCount: 178 },
@@ -119,9 +150,30 @@ const DEMO_GAMES: DemoGameSeed[] = [
     maxNumber: 36,
     payoutMultiplier: 32,
     roundDurationSeconds: 600,
+    fallbackStrategy: "random_profitable",
     roundNumber: 8,
     roundCode: "L36-20261211-08",
-    minutesRemaining: 6,
+    minutesRemaining: 8,
+    history: [
+      {
+        roundNumber: 7,
+        roundCode: "L36-20261211-07",
+        winningNumber: 35,
+        declarationMode: "Auto-Fallback",
+        totalPoolInr: 563110,
+        payoutInr: 312640,
+        minutesAgo: 25,
+      },
+      {
+        roundNumber: 6,
+        roundCode: "L36-20261211-06",
+        winningNumber: 14,
+        declarationMode: "Manual Override",
+        totalPoolInr: 492800,
+        payoutInr: 217600,
+        minutesAgo: 55,
+      },
+    ],
     stakes: buildLucky36Stakes(),
     cashflow: [
       {
@@ -167,8 +219,32 @@ async function seedDemoCommandCenter() {
       maxNumber: gameSeed.maxNumber,
       payoutMultiplier: gameSeed.payoutMultiplier,
       roundDurationSeconds: gameSeed.roundDurationSeconds,
+      fallbackStrategy: gameSeed.fallbackStrategy,
       isActive: true,
     });
+
+    for (const hist of gameSeed.history) {
+      const histClosesAt = new Date(
+        now.getTime() - hist.minutesAgo * 60 * 1000,
+      );
+      const histOpensAt = new Date(
+        histClosesAt.getTime() - gameSeed.roundDurationSeconds * 1000,
+      );
+      await db.insert(drawRounds).values({
+        gameId: gameSeed.id,
+        roundNumber: hist.roundNumber,
+        roundCode: hist.roundCode,
+        status: "FINALIZED",
+        opensAt: histOpensAt,
+        closesAt: histClosesAt,
+        winningNumber: hist.winningNumber,
+        declarationMode: hist.declarationMode,
+        totalPoolInr: hist.totalPoolInr,
+        payoutInr: hist.payoutInr,
+        netHouseProfitInr: hist.totalPoolInr - hist.payoutInr,
+        declaredAt: histClosesAt,
+      });
+    }
 
     const opensAt = new Date(
       now.getTime() -

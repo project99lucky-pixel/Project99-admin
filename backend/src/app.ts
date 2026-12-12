@@ -9,6 +9,7 @@ import {
 import { createAuthRouter } from "./routes/auth.routes.js";
 import { createCommandCenterRouter } from "./routes/command-center.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
+import { createResultControlRouter } from "./routes/result-control.routes.js";
 import { createAuthService, type AuthService } from "./services/auth.service.js";
 import {
   createCommandCenterService,
@@ -18,11 +19,16 @@ import {
   createPlatformService,
   type PlatformService,
 } from "./services/platform.service.js";
+import {
+  createResultControlService,
+  type ResultControlService,
+} from "./services/result-control.service.js";
 
 export function createApp(
   authService: AuthService = createAuthService(),
   platformService: PlatformService = createPlatformService(),
   commandCenterService: CommandCenterService = createCommandCenterService(),
+  resultControlService: ResultControlService = createResultControlService(),
 ) {
   const app = express();
 
@@ -54,6 +60,10 @@ export function createApp(
   app.use(
     "/api/command-center",
     createCommandCenterRouter(commandCenterService, authService),
+  );
+  app.use(
+    "/api/result-control",
+    createResultControlRouter(resultControlService, authService),
   );
 
   app.use(notFoundHandler);

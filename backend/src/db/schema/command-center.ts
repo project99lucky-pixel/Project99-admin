@@ -9,6 +9,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { admins } from "./auth.js";
 
 export const games = pgTable("games", {
   id: varchar("id", { length: 64 }).primaryKey(),
@@ -20,6 +21,9 @@ export const games = pgTable("games", {
   roundDurationSeconds: integer("round_duration_seconds")
     .notNull()
     .default(900),
+  fallbackStrategy: varchar("fallback_strategy", { length: 64 })
+    .notNull()
+    .default("random_profitable"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
@@ -39,6 +43,15 @@ export const drawRounds = pgTable(
     opensAt: timestamp("opens_at", { withTimezone: true }).notNull(),
     closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
     winningNumber: integer("winning_number"),
+    declarationMode: varchar("declaration_mode", { length: 32 }),
+    totalPoolInr: integer("total_pool_inr"),
+    payoutInr: integer("payout_inr"),
+    netHouseProfitInr: integer("net_house_profit_inr"),
+    declaredByAdminId: uuid("declared_by_admin_id").references(
+      () => admins.id,
+      { onDelete: "set null" },
+    ),
+    declaredAt: timestamp("declared_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

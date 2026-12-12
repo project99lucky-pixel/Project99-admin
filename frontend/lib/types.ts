@@ -196,3 +196,62 @@ export interface CommandCenterSnapshot {
     series: CashflowBucket[];
   };
 }
+
+export type FallbackStrategy =
+  | "random_profitable"
+  | "highest_profit"
+  | "lowest_payout";
+
+export type RoundControlPhase =
+  | "BETTING_OPEN_LOCKED"
+  | "FINAL_COUNTDOWN"
+  | "FINALIZED";
+
+export interface ResultControlGame extends GameSummary {
+  fallbackStrategy: FallbackStrategy;
+}
+
+export interface ResultControlRound {
+  id: string;
+  roundNumber: number;
+  roundCode: string;
+  status: string;
+  phase: RoundControlPhase;
+  opensAt: string;
+  closesAt: string;
+  serverTime: string;
+  secondsRemaining: number;
+  unlockWindowSeconds: number;
+  canDeclare: boolean;
+  winningNumber: number | null;
+  declarationMode: string | null;
+  declaredAt: string | null;
+}
+
+export interface RoundResultHistoryItem {
+  roundId: string;
+  roundCode: string;
+  gameId: string;
+  gameName: string;
+  winningNumber: number;
+  declarationMode: string;
+  totalPoolInr: number;
+  payoutInr: number;
+  netHouseProfitInr: number;
+  declaredAt: string;
+}
+
+export interface ResultControlSnapshot {
+  games: ResultControlGame[];
+  selectedGame: ResultControlGame | null;
+  round: ResultControlRound | null;
+  summary: {
+    totalPoolInr: number;
+    totalBets: number;
+    safeCount: number;
+    totalSlots: number;
+    payoutMultiplier: number;
+  };
+  numberExposure: NumberExposureItem[];
+  history: RoundResultHistoryItem[];
+}

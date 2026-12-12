@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   drawRounds,
@@ -116,13 +116,25 @@ export const drizzleCommandCenterRepository: CommandCenterRepository = {
   },
 
   async findLatestRoundForGame(gameId: string) {
-    const [round] = await db
+    const [activeRound] = await db
+      .select()
+      .from(drawRounds)
+      .where(
+        and(eq(drawRounds.gameId, gameId), ne(drawRounds.status, "FINALIZED")),
+      )
+      .orderBy(desc(drawRounds.roundNumber))
+      .limit(1);
+    if (activeRound) {
+      return activeRound;
+    }
+
+    const [fallbackRound] = await db
       .select()
       .from(drawRounds)
       .where(eq(drawRounds.gameId, gameId))
       .orderBy(desc(drawRounds.roundNumber))
       .limit(1);
-    return round ?? null;
+    return fallbackRound ?? null;
   },
 
   async listRoundStakes(roundId: string) {
@@ -170,6 +182,84 @@ function classifyCashflowBucket(
   return {
     kind: "incoming_pool",
     amountInr: row.incomingInr,
+  };
+}
+
+export interface ComputedRoundExposure {
+  totalPoolInr: number;
+  totalBets: number;
+  activeSlots: number;
+  totalSlots: number;
+  numberExposure: NumberExposureDTO[];
+  safeCount: number;
+  topSafe: NumberExposureDTO | null;
+  topPeak: NumberExposureDTO | null;
+}
+
+export function computeRoundExposure(
+  game: Pick<GameSummaryDTO, "minNumber" | "maxNumber" | "payoutMultiplier">,
+  stakeRows: RoundNumberStakeRecord[],
+): ComputedRoundExposure {
+  const stakesByNumber = new Map<number, RoundNumberStakeRecord>();
+  for (const row of stakeRows) {
+    stakesByNumber.set(row.numberValue, row);
+  }
+
+  const totalPoolInr = stakeRows.reduce((sum, r) => sum + r.totalStakeInr, 0);
+  const totalBets = stakeRows.reduce((sum, r) => sum + r.betCount, 0);
+  const activeSlots = stakeRows.filter((r) => r.totalStakeInr > 0).length;
+  const totalSlots = Math.max(1, game.maxNumber - game.minNumber + 1);
+
+  const numberExposure: NumberExposureDTO[] = Array.from(
+    { length: totalSlots },
+    (_, offset) => {
+      const num = game.minNumber + offset;
+      const row = stakesByNumber.get(num);
+      const totalStakeInr = row?.totalStakeInr ?? 0;
+      const betCount = row?.betCount ?? 0;
+      const potentialPayoutInr = totalStakeInr * game.payoutMultiplier;
+      const houseNetInr = totalPoolInr - potentialPayoutInr;
+
+      let riskLevel: RiskLevel;
+      if (houseNetInr < 0) {
+        riskLevel = "high";
+      } else if (totalPoolInr === 0 || houseNetInr >= totalPoolInr * 0.25) {
+        riskLevel = "safe";
+      } else {
+        riskLevel = "moderate";
+      }
+
+      return {
+        numberValue: num,
+        totalStakeInr,
+        potentialPayoutInr,
+        betCount,
+        houseNetInr,
+        riskLevel,
+      };
+    },
+  );
+
+  const safeSorted = [...numberExposure].sort(
+    (a, b) => b.houseNetInr - a.houseNetInr,
+  );
+  const safeCount = numberExposure.filter((n) => n.houseNetInr >= 0).length;
+  const topSafe = safeSorted[0] ?? null;
+
+  const peakSorted = [...numberExposure].sort(
+    (a, b) => b.potentialPayoutInr - a.potentialPayoutInr,
+  );
+  const topPeak = peakSorted[0] ?? null;
+
+  return {
+    totalPoolInr,
+    totalBets,
+    activeSlots,
+    totalSlots,
+    numberExposure,
+    safeCount,
+    topSafe,
+    topPeak,
   };
 }
 
@@ -247,64 +337,20 @@ export function createCommandCenterService(
         ? await repo.listRoundStakes(latestRound.id)
         : [];
 
-      const stakesByNumber = new Map<number, RoundNumberStakeRecord>();
-      for (const row of stakeRows) {
-        stakesByNumber.set(row.numberValue, row);
-      }
-
-      const totalPoolInr = stakeRows.reduce(
-        (sum, r) => sum + r.totalStakeInr,
-        0,
-      );
-      const totalBets = stakeRows.reduce((sum, r) => sum + r.betCount, 0);
-      const activeSlots = stakeRows.filter((r) => r.totalStakeInr > 0).length;
-      const totalSlots =
-        Math.max(1, selectedGame.maxNumber - selectedGame.minNumber + 1);
-
-      const numberExposure: NumberExposureDTO[] = Array.from(
-        { length: totalSlots },
-        (_, offset) => {
-          const num = selectedGame.minNumber + offset;
-          const row = stakesByNumber.get(num);
-          const totalStakeInr = row?.totalStakeInr ?? 0;
-          const betCount = row?.betCount ?? 0;
-          const potentialPayoutInr =
-            totalStakeInr * selectedGame.payoutMultiplier;
-          const houseNetInr = totalPoolInr - potentialPayoutInr;
-
-          let riskLevel: RiskLevel;
-          if (houseNetInr < 0) {
-            riskLevel = "high";
-          } else if (
-            totalPoolInr === 0 ||
-            houseNetInr >= totalPoolInr * 0.25
-          ) {
-            riskLevel = "safe";
-          } else {
-            riskLevel = "moderate";
-          }
-
-          return {
-            numberValue: num,
-            totalStakeInr,
-            potentialPayoutInr,
-            betCount,
-            houseNetInr,
-            riskLevel,
-          };
-        },
-      );
+      const {
+        totalPoolInr,
+        totalBets,
+        activeSlots,
+        totalSlots,
+        numberExposure,
+        safeCount,
+        topSafe,
+        topPeak,
+      } = computeRoundExposure(selectedGame, stakeRows);
 
       const safeSorted = [...numberExposure].sort(
         (a, b) => b.houseNetInr - a.houseNetInr,
       );
-      const safeCount = numberExposure.filter((n) => n.houseNetInr >= 0).length;
-      const topSafe = safeSorted[0] ?? null;
-
-      const peakSorted = [...numberExposure].sort(
-        (a, b) => b.potentialPayoutInr - a.potentialPayoutInr,
-      );
-      const topPeak = peakSorted[0] ?? null;
 
       const suggestions: ProfitableSuggestionDTO[] = safeSorted
         .filter((item) => item.houseNetInr > 0)
