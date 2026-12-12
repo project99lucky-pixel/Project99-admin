@@ -21,6 +21,7 @@ import {
 interface DashboardSidebarProps {
   admin: AdminProfile;
   activeSection: DashboardSectionId;
+  pendingWithdrawalsCount?: number;
   collapsed: boolean;
   mobileOpen: boolean;
   signingOut: boolean;
@@ -33,6 +34,7 @@ interface DashboardSidebarProps {
 export function DashboardSidebar({
   admin,
   activeSection,
+  pendingWithdrawalsCount = 0,
   collapsed,
   mobileOpen,
   signingOut,
@@ -132,18 +134,30 @@ export function DashboardSidebar({
                 )}
               </span>
 
-              {!isCompact && item.superAdminOnly && (
-                <span
-                  className={cn(
-                    "px-1.5 py-0.5 rounded-md font-mono text-[10px] leading-none shrink-0 border",
-                    isActive
-                      ? "bg-accent-container border-gold-border/70 text-accent"
-                      : "bg-surface-container-lowest/80 border-outline-variant/70 text-outline",
-                  )}
-                >
-                  SA
-                </span>
-              )}
+              {!isCompact &&
+                (item.id === "withdrawals" && pendingWithdrawalsCount > 0 ||
+                  item.superAdminOnly) && (
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {item.id === "withdrawals" &&
+                      pendingWithdrawalsCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/50 font-mono text-[10px] leading-none font-bold text-amber-700 dark:text-accent tabular-nums">
+                          {pendingWithdrawalsCount}
+                        </span>
+                      )}
+                    {item.superAdminOnly && (
+                      <span
+                        className={cn(
+                          "px-1.5 py-0.5 rounded-md font-mono text-[10px] leading-none border",
+                          isActive
+                            ? "bg-accent-container border-gold-border/70 text-accent"
+                            : "bg-surface-container-lowest/80 border-outline-variant/70 text-outline",
+                        )}
+                      >
+                        SA
+                      </span>
+                    )}
+                  </span>
+                )}
             </button>
           );
         })}

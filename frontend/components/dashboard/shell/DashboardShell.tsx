@@ -5,7 +5,9 @@ import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { LiveCommandCenter } from "@/components/dashboard/command-center/LiveCommandCenter";
 import { ResultControlPanel } from "@/components/dashboard/result-control/ResultControlPanel";
 import { ResultsWinnersPanel } from "@/components/dashboard/results-winners/ResultsWinnersPanel";
+import { WithdrawalsPanel } from "@/components/dashboard/withdrawals/WithdrawalsPanel";
 import { getPlatformStatus } from "@/lib/platform";
+import { getWithdrawalsSnapshot } from "@/lib/withdrawals";
 import type { AdminProfile, PlatformStatus } from "@/lib/types";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSidebar } from "./DashboardSidebar";
@@ -38,6 +40,7 @@ export function DashboardShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [platform, setPlatform] = useState<PlatformStatus | null>(null);
   const [platformError, setPlatformError] = useState<string | null>(null);
+  const [pendingWithdrawalsCount, setPendingWithdrawalsCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,16 +56,26 @@ export function DashboardShell({
       }
     }
 
+    async function loadPendingWithdrawals() {
+      if (admin.role !== "super") return;
+      const result = await getWithdrawalsSnapshot("ALL");
+      if (!cancelled && result.success && result.data) {
+        setPendingWithdrawalsCount(result.data.summary.actionRequiredCount);
+      }
+    }
+
     void loadPlatformStatus();
+    void loadPendingWithdrawals();
     const intervalId = window.setInterval(() => {
       void loadPlatformStatus();
+      void loadPendingWithdrawals();
     }, 60_000);
 
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, []);
+  }, [admin.role]);
 
   function handleOpenResultControl(gameId: string, numberValue?: number) {
     setResultControlContext(
@@ -85,6 +98,7 @@ export function DashboardShell({
         <DashboardSidebar
           admin={admin}
           activeSection={activeSection}
+          pendingWithdrawalsCount={pendingWithdrawalsCount}
           collapsed={sidebarCollapsed}
           mobileOpen={mobileNavOpen}
           signingOut={signingOut}
@@ -124,6 +138,11 @@ export function DashboardShell({
               <ResultsWinnersPanel
                 admin={admin}
                 onOpenResultControl={handleOpenResultControl}
+              />
+            ) : activeSection === "withdrawals" ? (
+              <WithdrawalsPanel
+                admin={admin}
+                onPendingCountChange={setPendingWithdrawalsCount}
               />
             ) : (
               <>

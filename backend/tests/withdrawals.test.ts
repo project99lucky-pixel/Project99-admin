@@ -1,0 +1,401 @@
+import "dotenv/config";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import type { AddressInfo } from "node:net";
+import test from "node:test";
+import { createApp } from "../src/app.js";
+import type {
+  AdminRecord,
+  AdminSessionRecord,
+  PlayerRecord,
+  WithdrawalRequestRecord,
+} from "../src/db/schema/index.js";
+import {
+  createAuthService,
+  type AuthRepository,
+} from "../src/services/auth.service.js";
+import { createCommandCenterService } from "../src/services/command-center.service.js";
+import { createPlatformService } from "../src/services/platform.service.js";
+import { createResultControlService } from "../src/services/result-control.service.js";
+import { createResultsWinnersService } from "../src/services/results-winners.service.js";
+import {
+  createWithdrawalsService,
+  type WithdrawalsRepository,
+  type WithdrawalsSnapshotDTO,
+} from "../src/services/withdrawals.service.js";
+import { hashPassword, hashToken } from "../src/utils/crypto.js";
+
+test("Withdrawals API enforces Super Admin RBAC, approval, secret code verification, wallet deduction, and rejection", async (t) => {
+  const passwordPlain = "StrongPass#2026!";
+  const passwordHash = await hashPassword(passwordPlain);
+  const now = new Date();
+
+  const superAdmin: AdminRecord = {
+    id: crypto.randomUUID(),
+    userId: "SA-0001",
+    name: "Super Operator",
+    passwordHash,
+    role: "super",
+    regionCode: "GLOBAL",
+    regionLabel: "Global Operations",
+    environmentTag: "PROD-IN-01",
+    email: null,
+    isActive: true,
+    lastLoginAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const regionalAdmin: AdminRecord = {
+    ...superAdmin,
+    id: crypto.randomUUID(),
+    userId: "RA-0001",
+    name: "Regional Operator",
+    role: "regional",
+    regionCode: "IN-WEST",
+    regionLabel: "West India",
+  };
+
+  const admins = [superAdmin, regionalAdmin];
+  const sessionRows: AdminSessionRecord[] = [];
+  const authRepo: AuthRepository = {
+    async findAdminByUserId(userId) {
+      return admins.find((a) => a.userId === userId) ?? null;
+    },
+    async createSessionAndRecordLogin(params) {
+      sessionRows.push({
+        id: crypto.randomUUID(),
+        adminId: params.adminId,
+        tokenHash: params.tokenHash,
+        keepActive: params.keepActive,
+        userAgent: params.userAgent,
+        ipAddress: params.ipAddress,
+        expiresAt: params.expiresAt,
+        revokedAt: null,
+        lastSeenAt: params.now,
+        createdAt: params.now,
+      });
+    },
+    async findSessionWithAdminByTokenHash(tokenHash) {
+      const session = sessionRows.find((s) => s.tokenHash === tokenHash);
+      if (!session) return null;
+      const admin = admins.find((a) => a.id === session.adminId);
+      return admin ? { session, admin } : null;
+    },
+    async touchSessionLastSeen() {},
+    async revokeSessionByTokenHash() {},
+    async createPasswordResetToken() {},
+    async findValidResetTokenByHash() {
+      return null;
+    },
+    async applyPasswordResetAndRevokeSessions() {},
+  };
+
+  const player1: PlayerRecord = {
+    id: crypto.randomUUID(),
+    playerCode: "L99-USR-8801",
+    name: "Rohan Sharma",
+    walletBalanceInr: 14500,
+    assignedAdminName: "Vikram Deshmukh",
+    regionLabel: "Maharashtra",
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const player2: PlayerRecord = {
+    id: crypto.randomUUID(),
+    playerCode: "L99-USR-8804",
+    name: "Sneha Reddy",
+    walletBalanceInr: 11200,
+    assignedAdminName: "Priya Nair",
+    regionLabel: "Telangana",
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const player3: PlayerRecord = {
+    id: crypto.randomUUID(),
+    playerCode: "L99-USR-8803",
+    name: "Kabir Joshi",
+    walletBalanceInr: 22400,
+    assignedAdminName: "Vikram Deshmukh",
+    regionLabel: "Gujarat",
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const playerList = [player1, player2, player3];
+
+  const wdRequestedId = crypto.randomUUID();
+  const wdPendingId = crypto.randomUUID();
+  const wdCompletedId = crypto.randomUUID();
+
+  const initialDemoCode = "482910";
+  const withdrawalList: WithdrawalRequestRecord[] = [
+    {
+      id: wdRequestedId,
+      requestCode: "WD-9021",
+      playerId: player1.id,
+      amountInr: 5000,
+      payoutMethod: "UPI",
+      payoutDestination: "rohan.sharma@okaxis",
+      status: "REQUESTED",
+      secretCodeHash: null,
+      verificationAttempts: 0,
+      approvedByAdminId: null,
+      approvedAt: null,
+      settledByAdminId: null,
+      settledAt: null,
+      rejectedByAdminId: null,
+      rejectedAt: null,
+      rejectionReason: null,
+      requestedAt: new Date(now.getTime() - 10 * 60_000),
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: wdPendingId,
+      requestCode: "WD-9020",
+      playerId: player2.id,
+      amountInr: 4000,
+      payoutMethod: "IMPS",
+      payoutDestination: "HDFC ****4491",
+      status: "PENDING_VERIFICATION",
+      secretCodeHash: hashToken(`${wdPendingId}:${initialDemoCode}`),
+      verificationAttempts: 0,
+      approvedByAdminId: superAdmin.id,
+      approvedAt: new Date(now.getTime() - 20 * 60_000),
+      settledByAdminId: null,
+      settledAt: null,
+      rejectedByAdminId: null,
+      rejectedAt: null,
+      rejectionReason: null,
+      requestedAt: new Date(now.getTime() - 30 * 60_000),
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: wdCompletedId,
+      requestCode: "WD-9018",
+      playerId: player3.id,
+      amountInr: 3500,
+      payoutMethod: "UPI",
+      payoutDestination: "kabir.j@okicici",
+      status: "COMPLETED",
+      secretCodeHash: null,
+      verificationAttempts: 0,
+      approvedByAdminId: superAdmin.id,
+      approvedAt: new Date(now.getTime() - 190 * 60_000),
+      settledByAdminId: superAdmin.id,
+      settledAt: new Date(now.getTime() - 180 * 60_000),
+      rejectedByAdminId: null,
+      rejectedAt: null,
+      rejectionReason: null,
+      requestedAt: new Date(now.getTime() - 200 * 60_000),
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
+  const wdRepo: WithdrawalsRepository = {
+    async listWithPlayers() {
+      return [...withdrawalList]
+        .sort((a, b) => b.requestedAt.getTime() - a.requestedAt.getTime())
+        .map((withdrawal) => ({
+          withdrawal,
+          player: playerList.find((p) => p.id === withdrawal.playerId)!,
+        }));
+    },
+    async findWithPlayerById(id) {
+      const withdrawal = withdrawalList.find((w) => w.id === id);
+      if (!withdrawal) return null;
+      const player = playerList.find((p) => p.id === withdrawal.playerId);
+      return player ? { withdrawal, player } : null;
+    },
+    async markApprovedPendingVerification(input) {
+      const w = withdrawalList.find(
+        (row) => row.id === input.id && row.status === "REQUESTED",
+      );
+      if (!w) return null;
+      w.status = "PENDING_VERIFICATION";
+      w.secretCodeHash = input.secretCodeHash;
+      w.verificationAttempts = 0;
+      w.approvedByAdminId = input.adminId;
+      w.approvedAt = input.now;
+      w.updatedAt = input.now;
+      return w;
+    },
+    async markRejected(input) {
+      const w = withdrawalList.find(
+        (row) =>
+          row.id === input.id &&
+          (row.status === "REQUESTED" || row.status === "PENDING_VERIFICATION"),
+      );
+      if (!w) return null;
+      w.status = "REJECTED";
+      w.secretCodeHash = null;
+      w.rejectedByAdminId = input.adminId;
+      w.rejectedAt = input.now;
+      w.rejectionReason = input.reason;
+      w.updatedAt = input.now;
+      return w;
+    },
+    async incrementVerificationAttempts(id) {
+      const w = withdrawalList.find((row) => row.id === id);
+      if (w) w.verificationAttempts += 1;
+    },
+    async verifyAndDeductInTransaction(input) {
+      const p = playerList.find((pl) => pl.id === input.playerId);
+      const w = withdrawalList.find(
+        (row) =>
+          row.id === input.withdrawalId &&
+          row.status === "PENDING_VERIFICATION",
+      );
+      if (!p || p.walletBalanceInr < input.amountInr) {
+        return { ok: false, reason: "INSUFFICIENT_BALANCE" };
+      }
+      if (!w) {
+        return { ok: false, reason: "CONFLICT" };
+      }
+      p.walletBalanceInr -= input.amountInr;
+      w.status = "COMPLETED";
+      w.secretCodeHash = null;
+      w.settledByAdminId = input.adminId;
+      w.settledAt = input.now;
+      w.updatedAt = input.now;
+      return { ok: true, withdrawal: w };
+    },
+  };
+
+  const authService = createAuthService(authRepo);
+  const app = createApp(
+    authService,
+    createPlatformService(),
+    createCommandCenterService(),
+    createResultControlService(),
+    createResultsWinnersService(),
+    createWithdrawalsService(wdRepo),
+  );
+
+  const server = app.listen(0);
+  t.after(() => {
+    server.close();
+  });
+
+  const { port } = server.address() as AddressInfo;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  async function loginAs(userId: string, role: "super" | "regional") {
+    const res = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId,
+        password: passwordPlain,
+        role,
+        keepActive: false,
+      }),
+    });
+    assert.equal(res.status, 200);
+    const cookie = res.headers.get("set-cookie")?.split(";")[0] ?? "";
+    assert.ok(cookie);
+    return cookie;
+  }
+
+  await t.test("Rejects unauthenticated with 401 and regional admin with 403", async () => {
+    const unauth = await fetch(`${baseUrl}/api/withdrawals`);
+    assert.equal(unauth.status, 401);
+
+    const regionalCookie = await loginAs("RA-0001", "regional");
+    const forbidden = await fetch(`${baseUrl}/api/withdrawals`, {
+      headers: { Cookie: regionalCookie },
+    });
+    assert.equal(forbidden.status, 403);
+  });
+
+  const superCookie = await loginAs("SA-0001", "super");
+
+  await t.test("Lists queue counts, approves request without deducting wallet yet", async () => {
+    const res = await fetch(`${baseUrl}/api/withdrawals`, {
+      headers: { Cookie: superCookie },
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { data: WithdrawalsSnapshotDTO };
+    assert.equal(body.data.summary.requestedCount, 1);
+    assert.equal(body.data.summary.pendingVerificationCount, 1);
+    assert.equal(body.data.summary.completedTotalInr, 3500);
+    assert.equal(body.data.items.length, 3);
+
+    const approveRes = await fetch(
+      `${baseUrl}/api/withdrawals/${wdRequestedId}/approve`,
+      {
+        method: "POST",
+        headers: { Cookie: superCookie },
+      },
+    );
+    assert.equal(approveRes.status, 200);
+    const approveBody = (await approveRes.json()) as {
+      data: WithdrawalsSnapshotDTO;
+      devVerificationCode?: string;
+    };
+    assert.equal(approveBody.data.summary.requestedCount, 0);
+    assert.equal(approveBody.data.summary.pendingVerificationCount, 2);
+    // Wallet balance MUST remain unchanged before secret code verification
+    assert.equal(player1.walletBalanceInr, 14500);
+    assert.ok(approveBody.devVerificationCode);
+  });
+
+  await t.test("Wrong code keeps wallet untouched; valid code deducts wallet & settles payout", async () => {
+    const badRes = await fetch(
+      `${baseUrl}/api/withdrawals/${wdPendingId}/verify-code`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: superCookie,
+        },
+        body: JSON.stringify({ code: "000000" }),
+      },
+    );
+    assert.equal(badRes.status, 400);
+    assert.equal(player2.walletBalanceInr, 11200);
+
+    const okRes = await fetch(
+      `${baseUrl}/api/withdrawals/${wdPendingId}/verify-code`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: superCookie,
+        },
+        body: JSON.stringify({ code: initialDemoCode }),
+      },
+    );
+    assert.equal(okRes.status, 200);
+    const okBody = (await okRes.json()) as { data: WithdrawalsSnapshotDTO };
+    assert.equal(player2.walletBalanceInr, 7200);
+    assert.equal(okBody.data.summary.completedCount, 2);
+    assert.equal(okBody.data.summary.completedTotalInr, 7500);
+  });
+
+  await t.test("Rejects pending request with optional reason without deducting wallet", async () => {
+    const rejRes = await fetch(
+      `${baseUrl}/api/withdrawals/${wdRequestedId}/reject`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: superCookie,
+        },
+        body: JSON.stringify({ reason: "Suspicious velocity check" }),
+      },
+    );
+    assert.equal(rejRes.status, 200);
+    const rejBody = (await rejRes.json()) as { data: WithdrawalsSnapshotDTO };
+    assert.equal(rejBody.data.summary.rejectedCount, 1);
+    assert.equal(player1.walletBalanceInr, 14500);
+  });
+});

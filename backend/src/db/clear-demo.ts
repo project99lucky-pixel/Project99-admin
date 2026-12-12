@@ -1,12 +1,16 @@
 import "dotenv/config";
 import { db, pool } from "./index.js";
-import { games } from "./schema/index.js";
+import { games, players, withdrawalRequests } from "./schema/index.js";
 
 async function clearDemoCommandCenter() {
-  // Cascading deletes remove draw_rounds, round_number_stakes, and game_cashflow_buckets
-  const deleted = await db.delete(games).returning({ id: games.id });
+  // Cascading deletes remove draw_rounds, round_number_stakes, round_winners, and game_cashflow_buckets
+  const deletedGames = await db.delete(games).returning({ id: games.id });
+  const deletedWithdrawals = await db
+    .delete(withdrawalRequests)
+    .returning({ id: withdrawalRequests.id });
+  const deletedPlayers = await db.delete(players).returning({ id: players.id });
   console.log(
-    `Cleared ${deleted.length} game record(s) and cascaded demo rounds/stakes/cashflow.`,
+    `Cleared ${deletedGames.length} game(s), ${deletedWithdrawals.length} withdrawal(s), and ${deletedPlayers.length} demo player(s).`,
   );
 }
 

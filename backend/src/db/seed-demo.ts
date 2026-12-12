@@ -1,11 +1,15 @@
 import "dotenv/config";
+import crypto from "node:crypto";
+import { hashToken } from "../utils/crypto.js";
 import { db, pool } from "./index.js";
 import {
   drawRounds,
   gameCashflowBuckets,
   games,
+  players,
   roundNumberStakes,
   roundWinners,
+  withdrawalRequests,
 } from "./schema/index.js";
 
 interface DemoGameSeed {
@@ -411,6 +415,101 @@ async function seedDemoCommandCenter() {
       `Seeded demo game '${gameSeed.name}' (${gameSeed.minNumber}-${gameSeed.maxNumber}, ${gameSeed.payoutMultiplier}x, #${gameSeed.roundCode}).`,
     );
   }
+
+  // Seed demo players and withdrawal queue matching dashboard reference
+  await db.delete(withdrawalRequests);
+  await db.delete(players);
+
+  const demoPlayers = [
+    {
+      id: crypto.randomUUID(),
+      playerCode: "L99-USR-8801",
+      name: "Rohan Sharma",
+      walletBalanceInr: 14500,
+      assignedAdminName: "Vikram Deshmukh",
+      regionLabel: "Maharashtra",
+    },
+    {
+      id: crypto.randomUUID(),
+      playerCode: "L99-USR-8804",
+      name: "Sneha Reddy",
+      walletBalanceInr: 11200,
+      assignedAdminName: "Priya Nair",
+      regionLabel: "Telangana",
+    },
+    {
+      id: crypto.randomUUID(),
+      playerCode: "L99-USR-8807",
+      name: "Aditya Khanna",
+      walletBalanceInr: 16800,
+      assignedAdminName: "Arjun Malhotra",
+      regionLabel: "Delhi NCR",
+    },
+    {
+      id: crypto.randomUUID(),
+      playerCode: "L99-USR-8803",
+      name: "Kabir Joshi",
+      walletBalanceInr: 22400,
+      assignedAdminName: "Vikram Deshmukh",
+      regionLabel: "Gujarat",
+    },
+  ] as const;
+
+  await db.insert(players).values([...demoPlayers]);
+
+  const pendingWdId = crypto.randomUUID();
+  const demoSecretCode = "482910";
+
+  await db.insert(withdrawalRequests).values([
+    {
+      id: crypto.randomUUID(),
+      requestCode: "WD-9021",
+      playerId: demoPlayers[0].id,
+      amountInr: 5000,
+      payoutMethod: "UPI",
+      payoutDestination: "rohan.sharma@okaxis",
+      status: "REQUESTED",
+      requestedAt: new Date(now.getTime() - 12 * 60_000),
+    },
+    {
+      id: pendingWdId,
+      requestCode: "WD-9020",
+      playerId: demoPlayers[1].id,
+      amountInr: 4000,
+      payoutMethod: "IMPS",
+      payoutDestination: "HDFC ****4491",
+      status: "PENDING_VERIFICATION",
+      secretCodeHash: hashToken(`${pendingWdId}:${demoSecretCode}`),
+      approvedAt: new Date(now.getTime() - 25 * 60_000),
+      requestedAt: new Date(now.getTime() - 36 * 60_000),
+    },
+    {
+      id: crypto.randomUUID(),
+      requestCode: "WD-9019",
+      playerId: demoPlayers[2].id,
+      amountInr: 6500,
+      payoutMethod: "UPI",
+      payoutDestination: "aditya.k@ybl",
+      status: "REQUESTED",
+      requestedAt: new Date(now.getTime() - 59 * 60_000),
+    },
+    {
+      id: crypto.randomUUID(),
+      requestCode: "WD-9018",
+      playerId: demoPlayers[3].id,
+      amountInr: 3500,
+      payoutMethod: "UPI",
+      payoutDestination: "kabir.j@okicici",
+      status: "COMPLETED",
+      approvedAt: new Date(now.getTime() - 190 * 60_000),
+      settledAt: new Date(now.getTime() - 180 * 60_000),
+      requestedAt: new Date(now.getTime() - 196 * 60_000),
+    },
+  ]);
+
+  console.log(
+    `Seeded 4 demo players & withdrawal requests (WD-9020 demo secret code: ${demoSecretCode}).`,
+  );
 }
 
 seedDemoCommandCenter()

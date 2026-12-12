@@ -324,3 +324,46 @@ export interface RoundWinnersDetail {
     payoutInr: number;
   };
 }
+
+export type WithdrawalStatusFilter =
+  | "ALL"
+  | "REQUESTED"
+  | "PENDING_VERIFICATION"
+  | "COMPLETED"
+  | "REJECTED";
+
+export interface WithdrawalQueueItem {
+  id: string;
+  requestCode: string;
+  amountInr: number;
+  payoutMethod: string;
+  payoutDestination: string;
+  status: string;
+  verificationAttempts: number;
+  requestedAt: string;
+  approvedAt: string | null;
+  settledAt: string | null;
+  rejectedAt: string | null;
+  rejectionReason: string | null;
+  player: {
+    id: string;
+    playerCode: string;
+    name: string;
+    walletBalanceInr: number;
+    assignedAdminName: string;
+    regionLabel: string;
+  };
+}
+
+export interface WithdrawalsSnapshot {
+  statusFilter: WithdrawalStatusFilter;
+  summary: {
+    requestedCount: number;
+    pendingVerificationCount: number;
+    completedCount: number;
+    completedTotalInr: number;
+    rejectedCount: number;
+    actionRequiredCount: number;
+  };
+  items: WithdrawalQueueItem[];
+}
