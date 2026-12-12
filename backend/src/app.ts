@@ -10,11 +10,16 @@ import { createAdminsRouter } from "./routes/admins.routes.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
 import { createCommandCenterRouter } from "./routes/command-center.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
+import { createPlayersRouter } from "./routes/players.routes.js";
 import { createResultControlRouter } from "./routes/result-control.routes.js";
 import { createResultsWinnersRouter } from "./routes/results-winners.routes.js";
 import { createWithdrawalsRouter } from "./routes/withdrawals.routes.js";
 import { createAdminsService, type AdminsService } from "./services/admins.service.js";
 import { createAuthService, type AuthService } from "./services/auth.service.js";
+import {
+  createPlayersService,
+  type PlayersService,
+} from "./services/players.service.js";
 import {
   createCommandCenterService,
   type CommandCenterService,
@@ -44,6 +49,7 @@ export function createApp(
   resultsWinnersService: ResultsWinnersService = createResultsWinnersService(),
   withdrawalsService: WithdrawalsService = createWithdrawalsService(),
   adminsService: AdminsService = createAdminsService(),
+  playersService: PlayersService = createPlayersService(),
 ) {
   const app = express();
 
@@ -89,6 +95,7 @@ export function createApp(
     createWithdrawalsRouter(withdrawalsService, authService),
   );
   app.use("/api/admins", createAdminsRouter(adminsService, authService));
+  app.use("/api/players", createPlayersRouter(playersService, authService));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

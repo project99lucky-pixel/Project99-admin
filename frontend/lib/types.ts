@@ -391,3 +391,38 @@ export interface AdminManagementSnapshot {
     totalRegionalWalletInr: number;
   };
 }
+
+export interface ManagedPlayer {
+  id: string;
+  playerCode: string;
+  name: string;
+  assignedAdminId: string | null;
+  assignedAdminName: string;
+  regionLabel: string;
+  walletBalanceInr: number;
+  lifetimeBetInr: number;
+  lifetimeWonInr: number;
+  isActive: boolean;
+  hasPassword: boolean;
+  createdAt: string;
+}
+
+export interface AssignableAdmin {
+  id: string;
+  userId: string;
+  name: string;
+  role: AdminRole;
+  regionLabel: string;
+  walletBalanceInr: number;
+}
+
+export interface PlayersSnapshot {
+  players: ManagedPlayer[];
+  assignableAdmins: AssignableAdmin[];
+  summary: {
+    totalPlayers: number;
+    activeCount: number;
+    bannedCount: number;
+    totalPlayerWalletInr: number;
+  };
+}

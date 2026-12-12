@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { AdminManagementPanel } from "@/components/dashboard/admins/AdminManagementPanel";
 import { LiveCommandCenter } from "@/components/dashboard/command-center/LiveCommandCenter";
+import { PlayerManagementPanel } from "@/components/dashboard/players/PlayerManagementPanel";
 import { ResultControlPanel } from "@/components/dashboard/result-control/ResultControlPanel";
 import { ResultsWinnersPanel } from "@/components/dashboard/results-winners/ResultsWinnersPanel";
 import { WithdrawalsPanel } from "@/components/dashboard/withdrawals/WithdrawalsPanel";
@@ -147,6 +148,8 @@ export function DashboardShell({
               />
             ) : activeSection === "admin-management" ? (
               <AdminManagementPanel admin={admin} />
+            ) : activeSection === "player-management" ? (
+              <PlayerManagementPanel admin={admin} />
             ) : (
               <>
                 {/* Top Row: Featured Section Vault + 2x2 KPI Slots */}

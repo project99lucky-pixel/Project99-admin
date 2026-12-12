@@ -4,6 +4,7 @@ import {
   index,
   integer,
   pgTable,
+  text,
   timestamp,
   uuid,
   varchar,
@@ -14,7 +15,13 @@ export const players = pgTable("players", {
   id: uuid("id").defaultRandom().primaryKey(),
   playerCode: varchar("player_code", { length: 32 }).notNull().unique(),
   name: varchar("name", { length: 120 }).notNull(),
+  passwordHash: text("password_hash"),
   walletBalanceInr: integer("wallet_balance_inr").notNull().default(0),
+  lifetimeBetInr: integer("lifetime_bet_inr").notNull().default(0),
+  lifetimeWonInr: integer("lifetime_won_inr").notNull().default(0),
+  assignedAdminId: uuid("assigned_admin_id").references(() => admins.id, {
+    onDelete: "set null",
+  }),
   assignedAdminName: varchar("assigned_admin_name", { length: 120 }).notNull(),
   regionLabel: varchar("region_label", { length: 80 })
     .notNull()
