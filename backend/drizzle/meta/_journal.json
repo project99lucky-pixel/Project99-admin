@@ -71,6 +71,13 @@
       "when": 1797071147339,
       "tag": "0009_charming_lady_mastermind",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797072242910,
+      "tag": "0010_motionless_hitman",
+      "breakpoints": true
     }
   ]
 }

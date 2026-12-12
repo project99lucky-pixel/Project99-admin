@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import type { AdminsService } from "../services/admins.service.js";
+import { queueLedgerAndAudit } from "../utils/audit-hook.js";
 import {
   createRegionalAdminSchema,
   resetRegionalPasswordSchema,
@@ -55,6 +56,30 @@ export function createAdminsController(service: AdminsService) {
           return;
         }
 
+        queueLedgerAndAudit(res, {
+          auditEntry: {
+            action: "ADMIN_CREATED",
+            message: `Provisioned Regional Admin ${parsed.data.name} (${parsed.data.userId})`,
+            actorAdminId: req.authSession?.adminId ?? null,
+            actorName: req.admin?.name ?? "Super Admin",
+            scopeAdminName: parsed.data.name,
+          },
+          ...(parsed.data.initialWalletInr > 0
+            ? {
+                ledgerEntries: [
+                  {
+                    scopeAdminId: result.createdAdminId,
+                    scopeAdminName: parsed.data.name,
+                    category: "Admin Wallet Credit",
+                    counterparty: "Super Admin Top-Up",
+                    direction: "IN" as const,
+                    amountInr: parsed.data.initialWalletInr,
+                  },
+                ],
+              }
+            : {}),
+        });
+
         res.status(201).json({
           success: true,
           message: `Regional Admin '${parsed.data.name}' (${parsed.data.userId}) created.`,
@@ -100,6 +125,31 @@ export function createAdminsController(service: AdminsService) {
             message: result.message,
           });
           return;
+        }
+
+        const targetAdmin = result.data.admins.find(
+          (a) => a.id === parsedId.data,
+        );
+        if (targetAdmin) {
+          queueLedgerAndAudit(res, {
+            auditEntry: {
+              action: "ADMIN_WALLET_TOPUP",
+              message: `Credited ₹${parsedBody.data.amountInr.toLocaleString("en-IN")} to ${targetAdmin.name} (${targetAdmin.userId})`,
+              actorAdminId: req.authSession?.adminId ?? null,
+              actorName: req.admin?.name ?? "Super Admin",
+              scopeAdminName: targetAdmin.name,
+            },
+            ledgerEntries: [
+              {
+                scopeAdminId: targetAdmin.id,
+                scopeAdminName: targetAdmin.name,
+                category: "Admin Wallet Credit",
+                counterparty: "Super Admin Top-Up",
+                direction: "IN",
+                amountInr: parsedBody.data.amountInr,
+              },
+            ],
+          });
         }
 
         res.status(200).json({

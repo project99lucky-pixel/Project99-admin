@@ -474,3 +474,42 @@ export interface CouponsSnapshot {
     players: CouponRedeemPlayerTarget[];
   };
 }
+
+export interface LedgerTransaction {
+  id: string;
+  txnCode: string;
+  scopeAdminName: string;
+  category: string;
+  counterparty: string;
+  direction: "IN" | "OUT";
+  amountInr: number;
+  occurredAt: string;
+}
+
+export interface AuditLogEntryItem {
+  id: string;
+  action: string;
+  message: string;
+  actorName: string;
+  scopeAdminName: string;
+  occurredAt: string;
+}
+
+export interface LedgerScopeOption {
+  value: string;
+  label: string;
+}
+
+export interface LedgerAndAuditSnapshot {
+  selectedScope: string;
+  searchQuery: string;
+  scopes: LedgerScopeOption[];
+  summary: {
+    totalIncomingInr: number;
+    totalOutgoingInr: number;
+    netCalculatedInr: number;
+    matchingCount: number;
+  };
+  transactions: LedgerTransaction[];
+  auditLogs: AuditLogEntryItem[];
+}

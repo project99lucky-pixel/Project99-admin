@@ -10,6 +10,7 @@ import { createAdminsRouter } from "./routes/admins.routes.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
 import { createCommandCenterRouter } from "./routes/command-center.routes.js";
 import { createCouponsRouter } from "./routes/coupons.routes.js";
+import { createLedgerRouter } from "./routes/ledger.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
 import { createPlayersRouter } from "./routes/players.routes.js";
 import { createResultControlRouter } from "./routes/result-control.routes.js";
@@ -29,6 +30,12 @@ import {
   createCouponsService,
   type CouponsService,
 } from "./services/coupons.service.js";
+import {
+  createLedgerService,
+  type LedgerService,
+  type QueuedAuditEntry,
+  type QueuedLedgerEntry,
+} from "./services/ledger.service.js";
 import {
   createPlatformService,
   type PlatformService,
@@ -56,6 +63,8 @@ export function createApp(
   adminsService: AdminsService = createAdminsService(),
   playersService: PlayersService = createPlayersService(),
   couponsService: CouponsService = createCouponsService(),
+  ledgerService: LedgerService = createLedgerService(),
+  enableLiveAuditHooks = false,
 ) {
   const app = express();
 
@@ -74,6 +83,32 @@ export function createApp(
 
   app.use(cookieParser());
   app.use(express.json({ limit: "16kb" }));
+
+  if (enableLiveAuditHooks) {
+    app.use((_req, res, next) => {
+      res.on("finish", () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          const auditEntry = res.locals["auditEntry"] as
+            | QueuedAuditEntry
+            | undefined;
+          const ledgerEntries = res.locals["ledgerEntries"] as
+            | QueuedLedgerEntry[]
+            | undefined;
+          if (auditEntry || (ledgerEntries && ledgerEntries.length > 0)) {
+            void ledgerService
+              .recordQueued({
+                ...(auditEntry ? { auditEntry } : {}),
+                ...(ledgerEntries ? { ledgerEntries } : {}),
+              })
+              .catch(() => {
+                // Non-blocking audit persistence
+              });
+          }
+        }
+      });
+      next();
+    });
+  }
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({
@@ -103,6 +138,7 @@ export function createApp(
   app.use("/api/admins", createAdminsRouter(adminsService, authService));
   app.use("/api/players", createPlayersRouter(playersService, authService));
   app.use("/api/coupons", createCouponsRouter(couponsService, authService));
+  app.use("/api/ledger", createLedgerRouter(ledgerService, authService));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
@@ -110,4 +146,16 @@ export function createApp(
   return app;
 }
 
-export default createApp();
+export default createApp(
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  true,
+);

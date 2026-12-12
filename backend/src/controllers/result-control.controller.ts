@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import type { ResultControlService } from "../services/result-control.service.js";
+import { queueLedgerAndAudit } from "../utils/audit-hook.js";
 import {
   declareResultSchema,
   simulateCountdownSchema,
@@ -144,6 +145,41 @@ export function createResultControlController(service: ResultControlService) {
             message: result.message,
           });
           return;
+        }
+
+        const latestHist = result.data.history[0];
+        if (latestHist) {
+          queueLedgerAndAudit(res, {
+            auditEntry: {
+              action: "RESULT_OVERRIDE",
+              message: `${latestHist.gameName} #${latestHist.roundCode} winning #${parsed.data.winningNumber} declared manually`,
+              actorAdminId: req.authSession.adminId,
+              actorName: req.admin?.name ?? "Super Admin",
+              scopeAdminName: "Super Admin",
+            },
+            ledgerEntries: [
+              {
+                scopeAdminId: req.authSession.adminId,
+                scopeAdminName: "Super Admin",
+                category: "Round Pool Inflow",
+                counterparty: `Round #${latestHist.roundCode} Pool`,
+                direction: "IN",
+                amountInr: latestHist.totalPoolInr,
+              },
+              ...(latestHist.payoutInr > 0
+                ? [
+                    {
+                      scopeAdminId: req.authSession.adminId,
+                      scopeAdminName: "Super Admin",
+                      category: "Winning Payout",
+                      counterparty: `Round #${latestHist.roundCode} Winners (#${parsed.data.winningNumber})`,
+                      direction: "OUT" as const,
+                      amountInr: latestHist.payoutInr,
+                    },
+                  ]
+                : []),
+            ],
+          });
         }
 
         res.status(200).json({

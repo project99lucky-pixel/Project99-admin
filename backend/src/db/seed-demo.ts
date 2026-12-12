@@ -3,10 +3,12 @@ import crypto from "node:crypto";
 import { hashToken } from "../utils/crypto.js";
 import { db, pool } from "./index.js";
 import {
+  auditLogs,
   coupons,
   drawRounds,
   gameCashflowBuckets,
   games,
+  ledgerTransactions,
   players,
   roundNumberStakes,
   roundWinners,
@@ -625,6 +627,178 @@ async function seedDemoCommandCenter() {
   ]);
 
   console.log("Seeded 6 demo coupons (4 active, 2 redeemed).");
+
+  await db.delete(ledgerTransactions);
+  await db.insert(ledgerTransactions).values([
+    {
+      txnCode: "TXN-5025",
+      scopeAdminName: "Super Admin",
+      category: "Round Pool Inflow",
+      counterparty: "Round #LD-20261211-12 Pool",
+      direction: "IN",
+      amountInr: 496230,
+      occurredAt: new Date(now.getTime() - 22 * 60_000),
+    },
+    {
+      txnCode: "TXN-5024",
+      scopeAdminName: "Super Admin",
+      category: "Winning Payout",
+      counterparty: "Round #LD-20261211-12 Winners (#6)",
+      direction: "OUT",
+      amountInr: 471870,
+      occurredAt: new Date(now.getTime() - 22 * 60_000 - 5000),
+    },
+    {
+      txnCode: "TXN-5012",
+      scopeAdminName: "Super Admin",
+      category: "Round Pool Inflow",
+      counterparty: "Round #L36-20261211-07 Pool",
+      direction: "IN",
+      amountInr: 563110,
+      occurredAt: new Date(now.getTime() - 25 * 60_000),
+    },
+    {
+      txnCode: "TXN-5011",
+      scopeAdminName: "Super Admin",
+      category: "Winning Payout",
+      counterparty: "Round #L36-20261211-07 Winners",
+      direction: "OUT",
+      amountInr: 312640,
+      occurredAt: new Date(now.getTime() - 25 * 60_000 - 5000),
+    },
+    {
+      txnCode: "TXN-5010",
+      scopeAdminName: "Super Admin",
+      category: "Round Pool Inflow",
+      counterparty: "Round #LD-20261211-11 Pool",
+      direction: "IN",
+      amountInr: 184200,
+      occurredAt: new Date(now.getTime() - 40 * 60_000),
+    },
+    {
+      txnCode: "TXN-5009",
+      scopeAdminName: "Super Admin",
+      category: "Winning Payout",
+      counterparty: "Round #LD-20261211-11 Winners",
+      direction: "OUT",
+      amountInr: 98100,
+      occurredAt: new Date(now.getTime() - 40 * 60_000 - 5000),
+    },
+    {
+      txnCode: "TXN-5008",
+      scopeAdminName: "Vikram Deshmukh",
+      category: "Player Wallet Credit",
+      counterparty: "L99-USR-8801 (Rohan)",
+      direction: "OUT",
+      amountInr: 15000,
+      occurredAt: new Date(now.getTime() - 90 * 60_000),
+    },
+    {
+      txnCode: "TXN-5007",
+      scopeAdminName: "Vikram Deshmukh",
+      category: "Admin Wallet Credit",
+      counterparty: "Super Admin Top-Up",
+      direction: "IN",
+      amountInr: 100000,
+      occurredAt: new Date(now.getTime() - 120 * 60_000),
+    },
+    {
+      txnCode: "TXN-5006",
+      scopeAdminName: "Priya Nair",
+      category: "Player Wallet Credit",
+      counterparty: "L99-USR-8804 (Sneha)",
+      direction: "OUT",
+      amountInr: 12000,
+      occurredAt: new Date(now.getTime() - 145 * 60_000),
+    },
+    {
+      txnCode: "TXN-5005",
+      scopeAdminName: "Vikram Deshmukh",
+      category: "Verified Withdrawal",
+      counterparty: "WD-9018 (Kabir Joshi)",
+      direction: "OUT",
+      amountInr: 3500,
+      occurredAt: new Date(now.getTime() - 180 * 60_000),
+    },
+    {
+      txnCode: "TXN-5004",
+      scopeAdminName: "Arjun Malhotra",
+      category: "Admin Wallet Credit",
+      counterparty: "Super Admin Top-Up",
+      direction: "IN",
+      amountInr: 75000,
+      occurredAt: new Date(now.getTime() - 210 * 60_000),
+    },
+    {
+      txnCode: "TXN-5003",
+      scopeAdminName: "Priya Nair",
+      category: "Coupon Redemption",
+      counterparty: "Coupon L99-PRO-6614",
+      direction: "IN",
+      amountInr: 25000,
+      occurredAt: new Date(now.getTime() - 245 * 60_000),
+    },
+    {
+      txnCode: "TXN-5002",
+      scopeAdminName: "Vikram Deshmukh",
+      category: "Coupon Issued",
+      counterparty: "Coupon L99-WIN-3109",
+      direction: "OUT",
+      amountInr: 2500,
+      occurredAt: new Date(now.getTime() - 310 * 60_000),
+    },
+  ]);
+
+  await db.delete(auditLogs);
+  await db.insert(auditLogs).values([
+    {
+      action: "AUTO_FALLBACK_RESULT",
+      message:
+        "Lucky Dice #LD-20261211-12 winning #6 (Auto-Fallback) | Net House P&L: +₹24,360",
+      actorName: "Super Admin",
+      scopeAdminName: "Super Admin",
+      occurredAt: new Date(now.getTime() - 22 * 60_000),
+    },
+    {
+      action: "SESSION_LOGIN",
+      message: "Super Admin (SUPER-ROOT) signed in",
+      actorName: "Super Admin",
+      scopeAdminName: "Super Admin",
+      occurredAt: new Date(now.getTime() - 24 * 60_000),
+    },
+    {
+      action: "RESULT_DECLARED",
+      message:
+        "Lucky 36 #L36-20261211-07 winning #35 declared (Profit +₹2,50,470)",
+      actorName: "SYSTEM (Auto-Fallback)",
+      scopeAdminName: "Super Admin",
+      occurredAt: new Date(now.getTime() - 25 * 60_000),
+    },
+    {
+      action: "RESULT_OVERRIDE",
+      message: "Lucky Dice #LD-20261211-11 winning #7 declared manually",
+      actorName: "Super Admin",
+      scopeAdminName: "Super Admin",
+      occurredAt: new Date(now.getTime() - 40 * 60_000),
+    },
+    {
+      action: "WITHDRAWAL_APPROVED",
+      message:
+        "Approved WD-9020 (₹4,000 for Sneha Reddy) — awaiting secret code verification",
+      actorName: "Super Admin",
+      scopeAdminName: "Super Admin",
+      occurredAt: new Date(now.getTime() - 55 * 60_000),
+    },
+    {
+      action: "PLAYER_WALLET_CREDIT",
+      message: "Credited ₹15,000 to L99-USR-8801 (Rohan Sharma)",
+      actorName: "Vikram Deshmukh",
+      scopeAdminName: "Vikram Deshmukh",
+      occurredAt: new Date(now.getTime() - 90 * 60_000),
+    },
+  ]);
+
+  console.log("Seeded 13 demo ledger transactions & 6 immutable audit events.");
 }
 
 seedDemoCommandCenter()
