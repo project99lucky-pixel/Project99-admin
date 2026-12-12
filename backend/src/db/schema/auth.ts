@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import {
   boolean,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -28,6 +29,7 @@ export const admins = pgTable(
       .notNull()
       .default("PROD-IN-01"),
     email: varchar("email", { length: 255 }),
+    walletBalanceInr: integer("wallet_balance_inr").notNull().default(0),
     isActive: boolean("is_active").notNull().default(true),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })

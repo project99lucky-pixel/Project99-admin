@@ -40,6 +40,7 @@ test("Withdrawals API enforces Super Admin RBAC, approval, secret code verificat
     regionLabel: "Global Operations",
     environmentTag: "PROD-IN-01",
     email: null,
+    walletBalanceInr: 0,
     isActive: true,
     lastLoginAt: null,
     createdAt: now,

@@ -38,6 +38,7 @@ test("Command Center API requires auth and switches datasets by gameId", async (
     regionLabel: "Global Operations",
     environmentTag: "PROD-IN-01",
     email: null,
+    walletBalanceInr: 0,
     isActive: true,
     lastLoginAt: null,
     createdAt: now,

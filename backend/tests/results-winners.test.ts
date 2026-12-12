@@ -41,6 +41,7 @@ test("Results & Winners API serves game cards, filtered history, and round winne
     regionLabel: "West India",
     environmentTag: "PROD-IN-01",
     email: null,
+    walletBalanceInr: 0,
     isActive: true,
     lastLoginAt: null,
     createdAt: now,

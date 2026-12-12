@@ -6,12 +6,14 @@ import {
   errorHandler,
   notFoundHandler,
 } from "./middleware/error.middleware.js";
+import { createAdminsRouter } from "./routes/admins.routes.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
 import { createCommandCenterRouter } from "./routes/command-center.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
 import { createResultControlRouter } from "./routes/result-control.routes.js";
 import { createResultsWinnersRouter } from "./routes/results-winners.routes.js";
 import { createWithdrawalsRouter } from "./routes/withdrawals.routes.js";
+import { createAdminsService, type AdminsService } from "./services/admins.service.js";
 import { createAuthService, type AuthService } from "./services/auth.service.js";
 import {
   createCommandCenterService,
@@ -41,6 +43,7 @@ export function createApp(
   resultControlService: ResultControlService = createResultControlService(),
   resultsWinnersService: ResultsWinnersService = createResultsWinnersService(),
   withdrawalsService: WithdrawalsService = createWithdrawalsService(),
+  adminsService: AdminsService = createAdminsService(),
 ) {
   const app = express();
 
@@ -85,6 +88,7 @@ export function createApp(
     "/api/withdrawals",
     createWithdrawalsRouter(withdrawalsService, authService),
   );
+  app.use("/api/admins", createAdminsRouter(adminsService, authService));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

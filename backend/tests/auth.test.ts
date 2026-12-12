@@ -141,6 +141,7 @@ test("Authentication HTTP integration flows", async (t) => {
     regionLabel: "Global Operations",
     environmentTag: "PROD-IN-01",
     email: "aarav@example.com",
+    walletBalanceInr: 0,
     isActive: true,
     lastLoginAt: null,
     createdAt: now,

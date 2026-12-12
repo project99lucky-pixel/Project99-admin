@@ -1,0 +1,1 @@
+ALTER TABLE "admins" ADD COLUMN "wallet_balance_inr" integer DEFAULT 0 NOT NULL;

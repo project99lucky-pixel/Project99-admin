@@ -367,3 +367,27 @@ export interface WithdrawalsSnapshot {
   };
   items: WithdrawalQueueItem[];
 }
+
+export interface ManagedAdmin {
+  id: string;
+  userId: string;
+  name: string;
+  role: "regional";
+  regionCode: string;
+  regionLabel: string;
+  walletBalanceInr: number;
+  assignedPlayersCount: number;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminManagementSnapshot {
+  admins: ManagedAdmin[];
+  summary: {
+    totalRegionalAdmins: number;
+    activeCount: number;
+    suspendedCount: number;
+    totalRegionalWalletInr: number;
+  };
+}

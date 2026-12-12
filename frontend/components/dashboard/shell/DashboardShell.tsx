@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
+import { AdminManagementPanel } from "@/components/dashboard/admins/AdminManagementPanel";
 import { LiveCommandCenter } from "@/components/dashboard/command-center/LiveCommandCenter";
 import { ResultControlPanel } from "@/components/dashboard/result-control/ResultControlPanel";
 import { ResultsWinnersPanel } from "@/components/dashboard/results-winners/ResultsWinnersPanel";
@@ -144,6 +145,8 @@ export function DashboardShell({
                 admin={admin}
                 onPendingCountChange={setPendingWithdrawalsCount}
               />
+            ) : activeSection === "admin-management" ? (
+              <AdminManagementPanel admin={admin} />
             ) : (
               <>
                 {/* Top Row: Featured Section Vault + 2x2 KPI Slots */}

@@ -7,7 +7,7 @@
     "dev": "nodemon --watch src --ext ts --exec tsx src/server.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "tsx --test tests/auth.test.ts tests/platform.test.ts tests/command-center.test.ts tests/result-control.test.ts tests/results-winners.test.ts tests/withdrawals.test.ts",
+    "test": "tsx --test tests/auth.test.ts tests/platform.test.ts tests/command-center.test.ts tests/result-control.test.ts tests/results-winners.test.ts tests/withdrawals.test.ts tests/admins.test.ts",
     "start": "node dist/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
