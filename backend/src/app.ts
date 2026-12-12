@@ -14,6 +14,7 @@ import { createGameEngineRouter } from "./routes/game-engine.routes.js";
 import { createLedgerRouter } from "./routes/ledger.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
 import { createPlayersRouter } from "./routes/players.routes.js";
+import { createPublicRouter } from "./routes/public.routes.js";
 import { createResultControlRouter } from "./routes/result-control.routes.js";
 import { createResultsWinnersRouter } from "./routes/results-winners.routes.js";
 import { createWithdrawalsRouter } from "./routes/withdrawals.routes.js";
@@ -23,6 +24,10 @@ import {
   createPlayersService,
   type PlayersService,
 } from "./services/players.service.js";
+import {
+  createPublicGamesService,
+  type PublicGamesService,
+} from "./services/public-games.service.js";
 import {
   createCommandCenterService,
   type CommandCenterService,
@@ -71,12 +76,17 @@ export function createApp(
   ledgerService: LedgerService = createLedgerService(),
   gameEngineService: GameEngineService = createGameEngineService(),
   enableLiveAuditHooks = false,
+  publicGamesService: PublicGamesService = createPublicGamesService(),
 ) {
   const app = express();
 
   if (env.trustProxy) {
     app.set("trust proxy", env.trustProxy);
   }
+
+  // The player app's read-only endpoints. Mounted before the admin CORS policy below, as they have
+  // their own (any origin, no cookies).
+  app.use("/api/public", createPublicRouter(publicGamesService));
 
   app.use(
     cors({

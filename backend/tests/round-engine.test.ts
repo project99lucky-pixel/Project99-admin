@@ -1,0 +1,183 @@
+import "dotenv/config";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import test from "node:test";
+import type { DrawRoundRecord, GameRecord } from "../src/db/schema/index.js";
+import type { PlatformService, PlatformStatusDTO } from "../src/services/platform.service.js";
+import { createPublicGamesService } from "../src/services/public-games.service.js";
+import type { ResultControlService } from "../src/services/result-control.service.js";
+import {
+  createRoundEngine,
+  type RoundEngine,
+  type RoundEngineRepository,
+} from "../src/services/round-engine.service.js";
+
+const NOW = new Date("2026-12-12T08:00:00.000Z"); // 13:30 IST
+
+function makeGame(overrides: Partial<GameRecord> = {}): GameRecord {
+  return {
+    id: "lucky-dice",
+    name: "Lucky Dice",
+    slug: "lucky-dice",
+    minNumber: 0,
+    maxNumber: 9,
+    payoutMultiplier: 9,
+    roundDurationSeconds: 1800,
+    countdownWindowSeconds: 60,
+    minBetInr: 10,
+    maxBetInr: 1000,
+    lotsPerRound: 1,
+    fallbackStrategy: "random_profitable",
+    isPaused: false,
+    isActive: true,
+    createdAt: NOW,
+    ...overrides,
+  };
+}
+
+function makeRound(overrides: Partial<DrawRoundRecord> = {}): DrawRoundRecord {
+  return {
+    id: crypto.randomUUID(),
+    gameId: "lucky-dice",
+    roundNumber: 1,
+    roundCode: "LD-20261212-01",
+    status: "LIVE",
+    opensAt: new Date(NOW.getTime() - 60_000),
+    closesAt: new Date(NOW.getTime() + 60_000),
+    winningNumber: null,
+    declarationMode: null,
+    totalPoolInr: null,
+    payoutInr: null,
+    netHouseProfitInr: null,
+    declaredByAdminId: null,
+    declaredAt: null,
+    createdAt: NOW,
+    ...overrides,
+  };
+}
+
+function platformWith(status: Partial<PlatformStatusDTO>): PlatformService {
+  const dto: PlatformStatusDTO = {
+    isPaused: false,
+    isOpen: true,
+    withinSchedule: true,
+    effectiveStatus: "OPEN",
+    openingTime: "09:00",
+    closingTime: "19:00",
+    timezone: "Asia/Kolkata",
+    pauseReason: null,
+    updatedAt: NOW.toISOString(),
+    ...status,
+  };
+  return { getPlatformStatus: async () => dto } as unknown as PlatformService;
+}
+
+/** In-memory rounds; `finalize` stands in for Result Control's Auto-Fallback. */
+function memoryRepo(game: GameRecord, rounds: DrawRoundRecord[]) {
+  const repo: RoundEngineRepository = {
+    listActiveGames: async () => [game],
+    findLatestRound: async (gameId) => {
+      const mine = rounds.filter((r) => r.gameId === gameId).sort((a, b) => b.roundNumber - a.roundNumber);
+      return mine.find((r) => r.status !== "FINALIZED") ?? mine[0] ?? null;
+    },
+    insertRound: async (input) => {
+      if (rounds.some((r) => r.gameId === input.gameId && r.roundNumber === input.roundNumber)) return null;
+      const round = makeRound({ ...input, id: crypto.randomUUID(), status: "LIVE" });
+      rounds.push(round);
+      return round;
+    },
+  };
+  let autoFinalized = 0;
+  const resultControl = {
+    getState: async (_gameId: string, now: Date) => {
+      for (const r of rounds) {
+        if (r.status !== "FINALIZED" && r.closesAt.getTime() <= now.getTime()) {
+          r.status = "FINALIZED";
+          r.winningNumber = 4;
+          r.declarationMode = "Auto-Fallback";
+          r.declaredAt = now;
+          autoFinalized++;
+        }
+      }
+      return { ok: true };
+    },
+  } as unknown as ResultControlService;
+  return { repo, resultControl, autoFinalizedCount: () => autoFinalized };
+}
+
+test("round engine opens the next round right after a result", async () => {
+  const game = makeGame();
+  const rounds = [makeRound({ roundNumber: 7, status: "FINALIZED", winningNumber: 3, declaredAt: NOW })];
+  const { repo, resultControl } = memoryRepo(game, rounds);
+  await createRoundEngine(repo, resultControl, platformWith({})).tick(NOW);
+
+  const next = rounds.find((r) => r.roundNumber === 8);
+  assert.ok(next, "round 8 is opened");
+  assert.equal(next.status, "LIVE");
+  assert.equal(next.opensAt.getTime(), NOW.getTime());
+  assert.equal(next.closesAt.getTime(), NOW.getTime() + 1800 * 1000);
+  assert.equal(next.roundCode, "LD-20261212-08");
+});
+
+test("round engine auto-finalizes an overdue round, then opens the next", async () => {
+  const game = makeGame();
+  const rounds = [makeRound({ roundNumber: 2, closesAt: new Date(NOW.getTime() - 1000) })];
+  const { repo, resultControl, autoFinalizedCount } = memoryRepo(game, rounds);
+  await createRoundEngine(repo, resultControl, platformWith({})).tick(NOW);
+
+  assert.equal(autoFinalizedCount(), 1);
+  assert.equal(rounds[0]?.status, "FINALIZED");
+  assert.ok(rounds.some((r) => r.roundNumber === 3 && r.status === "LIVE"));
+});
+
+test("round engine leaves a running round alone", async () => {
+  const game = makeGame();
+  const rounds = [makeRound({ roundNumber: 5 })];
+  const { repo, resultControl, autoFinalizedCount } = memoryRepo(game, rounds);
+  await createRoundEngine(repo, resultControl, platformWith({})).tick(NOW);
+
+  assert.equal(autoFinalizedCount(), 0);
+  assert.equal(rounds.length, 1);
+});
+
+test("round engine opens nothing while paused, outside hours, or for a paused game", async () => {
+  const cases: Array<{ name: string; game: GameRecord; platform: PlatformService }> = [
+    { name: "platform paused", game: makeGame(), platform: platformWith({ isPaused: true, isOpen: false, effectiveStatus: "PAUSED" }) },
+    { name: "closed hours", game: makeGame(), platform: platformWith({ isOpen: false, withinSchedule: false, effectiveStatus: "CLOSED" }) },
+    { name: "game paused", game: makeGame({ isPaused: true }), platform: platformWith({}) },
+  ];
+  for (const c of cases) {
+    const rounds = [makeRound({ roundNumber: 1, status: "FINALIZED", winningNumber: 1, declaredAt: NOW })];
+    const { repo, resultControl } = memoryRepo(c.game, rounds);
+    await createRoundEngine(repo, resultControl, c.platform).tick(NOW);
+    assert.equal(rounds.length, 1, `${c.name}: no new round`);
+  }
+});
+
+test("public games feed never shows the number of a round that is still open", async () => {
+  const game = makeGame();
+  const open = makeRound({ roundNumber: 9, winningNumber: 6 }); // e.g. stored early; must stay hidden
+  const done = makeRound({ roundNumber: 8, status: "FINALIZED", winningNumber: 2, declaredAt: NOW });
+  const noopEngine = { tick: async () => undefined, start: () => () => undefined } as RoundEngine;
+  const service = createPublicGamesService(
+    {
+      listActiveGames: async () => [game],
+      findOpenRound: async () => open,
+      listFinalizedRounds: async () => [done],
+    },
+    platformWith({}),
+    noopEngine,
+  );
+
+  const data = await service.getGames(NOW);
+  const g = data.games[0];
+  assert.ok(g);
+  assert.equal(g.round?.roundNumber, 9);
+  assert.equal(JSON.stringify(g.round).includes("winning"), false, "open round carries no winning number");
+  assert.deepEqual(
+    g.results.map((r) => [r.roundNumber, r.winningNumber]),
+    [[8, 2]],
+  );
+  // betting closes when the result countdown starts
+  assert.equal(g.round?.bettingClosesAt, new Date(open.closesAt.getTime() - 60_000).toISOString());
+});

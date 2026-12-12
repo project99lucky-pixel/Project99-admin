@@ -95,7 +95,7 @@ const DEMO_GAMES: DemoGameSeed[] = [
     minNumber: 0,
     maxNumber: 9,
     payoutMultiplier: 9,
-    roundDurationSeconds: 900,
+    roundDurationSeconds: 1800, // PRD: 30-minute rounds
     fallbackStrategy: "random_profitable",
     roundNumber: 12,
     roundCode: "LD-20261211-12",
@@ -203,10 +203,10 @@ const DEMO_GAMES: DemoGameSeed[] = [
     id: "lucky-36",
     name: "Lucky 36",
     slug: "lucky-36",
-    minNumber: 1,
+    minNumber: 0, // PRD: 0–36 (matches the app's wheel)
     maxNumber: 36,
     payoutMultiplier: 32,
-    roundDurationSeconds: 600,
+    roundDurationSeconds: 2700, // PRD: 45-minute rounds
     fallbackStrategy: "random_profitable",
     roundNumber: 8,
     roundCode: "L36-20261211-08",

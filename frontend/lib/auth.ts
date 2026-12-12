@@ -78,6 +78,16 @@ export async function loginAdmin(
 }
 
 export async function getCurrentAdmin(): Promise<AdminProfile | null> {
+  // (TEMP local dev bypass, now off: it showed the dashboard without a real session, so every
+  // Super Admin API call failed with "Insufficient permissions". Log in with a seeded admin instead.)
+  // return {
+  //   userId: "DEV-LOCAL",
+  //   name: "Local Dev",
+  //   role: "super",
+  //   regionCode: "GLOBAL",
+  //   regionLabel: "Global Operations",
+  //   environmentTag: "LOCAL-DEV",
+  // };
   try {
     const { data } = await authRequest<{ admin: AdminProfile }>(
       "/api/auth/me",
