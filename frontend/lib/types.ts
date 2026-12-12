@@ -426,3 +426,51 @@ export interface PlayersSnapshot {
     totalPlayerWalletInr: number;
   };
 }
+
+export type CouponStatusFilter = "ALL" | "ACTIVE" | "REDEEMED";
+export type CouponTargetTier = "Admin" | "Player";
+
+export interface CouponItem {
+  id: string;
+  code: string;
+  valueInr: number;
+  targetTier: CouponTargetTier;
+  issuedByName: string;
+  status: "ACTIVE" | "REDEEMED";
+  redeemedByCode: string | null;
+  issuedAt: string;
+  redeemedAt: string | null;
+}
+
+export interface CouponRedeemAdminTarget {
+  id: string;
+  userId: string;
+  name: string;
+  regionLabel: string;
+  walletBalanceInr: number;
+}
+
+export interface CouponRedeemPlayerTarget {
+  id: string;
+  playerCode: string;
+  name: string;
+  assignedAdminName: string;
+  walletBalanceInr: number;
+}
+
+export interface CouponsSnapshot {
+  statusFilter: CouponStatusFilter;
+  searchQuery: string;
+  summary: {
+    totalCount: number;
+    activeCount: number;
+    redeemedCount: number;
+    activeUnredeemedValueInr: number;
+    redeemedVolumeInr: number;
+  };
+  items: CouponItem[];
+  redeemTargets: {
+    admins: CouponRedeemAdminTarget[];
+    players: CouponRedeemPlayerTarget[];
+  };
+}

@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { hashToken } from "../utils/crypto.js";
 import { db, pool } from "./index.js";
 import {
+  coupons,
   drawRounds,
   gameCashflowBuckets,
   games,
@@ -564,8 +565,66 @@ async function seedDemoCommandCenter() {
   ]);
 
   console.log(
-    `Seeded 4 demo players & withdrawal requests (WD-9020 demo secret code: ${demoSecretCode}).`,
+    `Seeded 8 demo players & withdrawal requests (WD-9020 demo secret code: ${demoSecretCode}).`,
   );
+
+  await db.delete(coupons);
+  await db.insert(coupons).values([
+    {
+      code: "L99-GOLD-9482",
+      valueInr: 50000,
+      targetTier: "Admin",
+      issuedByName: "Super Admin",
+      status: "ACTIVE",
+      issuedAt: new Date(now.getTime() - 280 * 60_000),
+    },
+    {
+      code: "L99-VIP-7731",
+      valueInr: 5000,
+      targetTier: "Player",
+      issuedByName: "Vikram Deshmukh",
+      status: "ACTIVE",
+      issuedAt: new Date(now.getTime() - 230 * 60_000),
+    },
+    {
+      code: "L99-WIN-3109",
+      valueInr: 2500,
+      targetTier: "Player",
+      issuedByName: "Vikram Deshmukh",
+      status: "REDEEMED",
+      redeemedByCode: "L99-USR-8801",
+      issuedAt: new Date(now.getTime() - 330 * 60_000),
+      redeemedAt: new Date(now.getTime() - 310 * 60_000),
+    },
+    {
+      code: "L99-PLAY-5520",
+      valueInr: 10000,
+      targetTier: "Player",
+      issuedByName: "Priya Nair",
+      status: "ACTIVE",
+      issuedAt: new Date(now.getTime() - 130 * 60_000),
+    },
+    {
+      code: "L99-PRO-6614",
+      valueInr: 25000,
+      targetTier: "Admin",
+      issuedByName: "Super Admin",
+      status: "REDEEMED",
+      redeemedByCode: "L99-ADM-102",
+      issuedAt: new Date(now.getTime() - 370 * 60_000),
+      redeemedAt: new Date(now.getTime() - 340 * 60_000),
+    },
+    {
+      code: "L99-FAST-8812",
+      valueInr: 3000,
+      targetTier: "Player",
+      issuedByName: "Arjun Malhotra",
+      status: "ACTIVE",
+      issuedAt: new Date(now.getTime() - 95 * 60_000),
+    },
+  ]);
+
+  console.log("Seeded 6 demo coupons (4 active, 2 redeemed).");
 }
 
 seedDemoCommandCenter()

@@ -64,6 +64,13 @@
       "when": 1797070457940,
       "tag": "0008_shocking_bruce_banner",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797071147339,
+      "tag": "0009_charming_lady_mastermind",
+      "breakpoints": true
     }
   ]
 }
