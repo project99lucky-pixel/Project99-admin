@@ -255,3 +255,72 @@ export interface ResultControlSnapshot {
   numberExposure: NumberExposureItem[];
   history: RoundResultHistoryItem[];
 }
+
+export type LiveCardPhase =
+  | "BETTING_OPEN"
+  | "FINAL_COUNTDOWN"
+  | "FINALIZED"
+  | "STANDBY";
+
+export interface ActiveGameRoundCard {
+  gameId: string;
+  gameName: string;
+  slug: string;
+  payoutMultiplier: number;
+  roundId: string | null;
+  roundCode: string | null;
+  status: string;
+  phase: LiveCardPhase;
+  opensAt: string | null;
+  closesAt: string | null;
+  secondsRemaining: number;
+  winningNumber: number | null;
+}
+
+export interface DeclaredRoundHistoryItem {
+  roundId: string;
+  roundCode: string;
+  gameId: string;
+  gameName: string;
+  winningNumber: number;
+  payoutMultiplier: number;
+  declarationMode: string;
+  totalPoolInr: number;
+  totalWinners: number;
+  totalPayoutInr: number;
+  declaredAt: string;
+}
+
+export interface ResultsWinnersSnapshot {
+  serverTime: string;
+  selectedGameId: string | "all";
+  games: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    payoutMultiplier: number;
+  }>;
+  gameCards: ActiveGameRoundCard[];
+  history: DeclaredRoundHistoryItem[];
+}
+
+export interface RoundWinnerItem {
+  id: string;
+  playerCode: string;
+  playerName: string;
+  ticketCode: string;
+  regionLabel: string;
+  betAmountInr: number;
+  payoutInr: number;
+  status: string;
+}
+
+export interface RoundWinnersDetail {
+  round: DeclaredRoundHistoryItem;
+  winners: RoundWinnerItem[];
+  slotSummary: {
+    betCount: number;
+    totalStakeInr: number;
+    payoutInr: number;
+  };
+}

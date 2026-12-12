@@ -10,6 +10,7 @@ import { createAuthRouter } from "./routes/auth.routes.js";
 import { createCommandCenterRouter } from "./routes/command-center.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
 import { createResultControlRouter } from "./routes/result-control.routes.js";
+import { createResultsWinnersRouter } from "./routes/results-winners.routes.js";
 import { createAuthService, type AuthService } from "./services/auth.service.js";
 import {
   createCommandCenterService,
@@ -23,12 +24,17 @@ import {
   createResultControlService,
   type ResultControlService,
 } from "./services/result-control.service.js";
+import {
+  createResultsWinnersService,
+  type ResultsWinnersService,
+} from "./services/results-winners.service.js";
 
 export function createApp(
   authService: AuthService = createAuthService(),
   platformService: PlatformService = createPlatformService(),
   commandCenterService: CommandCenterService = createCommandCenterService(),
   resultControlService: ResultControlService = createResultControlService(),
+  resultsWinnersService: ResultsWinnersService = createResultsWinnersService(),
 ) {
   const app = express();
 
@@ -64,6 +70,10 @@ export function createApp(
   app.use(
     "/api/result-control",
     createResultControlRouter(resultControlService, authService),
+  );
+  app.use(
+    "/api/results-winners",
+    createResultsWinnersRouter(resultsWinnersService, authService),
   );
 
   app.use(notFoundHandler);

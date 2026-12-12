@@ -113,6 +113,27 @@ export const gameCashflowBuckets = pgTable(
   ],
 );
 
+export const roundWinners = pgTable(
+  "round_winners",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    roundId: uuid("round_id")
+      .notNull()
+      .references(() => drawRounds.id, { onDelete: "cascade" }),
+    playerCode: varchar("player_code", { length: 32 }).notNull(),
+    playerName: varchar("player_name", { length: 120 }).notNull(),
+    ticketCode: varchar("ticket_code", { length: 48 }).notNull(),
+    regionLabel: varchar("region_label", { length: 80 }).notNull(),
+    betAmountInr: integer("bet_amount_inr").notNull(),
+    payoutInr: integer("payout_inr").notNull(),
+    status: varchar("status", { length: 24 }).notNull().default("CREDITED"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("round_winners_round_idx").on(table.roundId)],
+);
+
 export const gamesRelations = relations(games, ({ many }) => ({
   rounds: many(drawRounds),
   cashflowBuckets: many(gameCashflowBuckets),
@@ -124,6 +145,14 @@ export const drawRoundsRelations = relations(drawRounds, ({ one, many }) => ({
     references: [games.id],
   }),
   stakes: many(roundNumberStakes),
+  winners: many(roundWinners),
+}));
+
+export const roundWinnersRelations = relations(roundWinners, ({ one }) => ({
+  round: one(drawRounds, {
+    fields: [roundWinners.roundId],
+    references: [drawRounds.id],
+  }),
 }));
 
 export const roundNumberStakesRelations = relations(
@@ -150,3 +179,4 @@ export type GameRecord = typeof games.$inferSelect;
 export type DrawRoundRecord = typeof drawRounds.$inferSelect;
 export type RoundNumberStakeRecord = typeof roundNumberStakes.$inferSelect;
 export type GameCashflowBucketRecord = typeof gameCashflowBuckets.$inferSelect;
+export type RoundWinnerRecord = typeof roundWinners.$inferSelect;

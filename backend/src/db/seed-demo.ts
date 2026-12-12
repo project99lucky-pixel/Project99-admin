@@ -5,6 +5,7 @@ import {
   gameCashflowBuckets,
   games,
   roundNumberStakes,
+  roundWinners,
 } from "./schema/index.js";
 
 interface DemoGameSeed {
@@ -27,6 +28,15 @@ interface DemoGameSeed {
     totalPoolInr: number;
     payoutInr: number;
     minutesAgo: number;
+    winners: Array<{
+      playerCode: string;
+      playerName: string;
+      ticketCode: string;
+      regionLabel: string;
+      betAmountInr: number;
+      payoutInr: number;
+      status: "CREDITED" | "PENDING";
+    }>;
   }>;
   stakes: Array<{ numberValue: number; totalStakeInr: number; betCount: number }>;
   cashflow: Array<{
@@ -92,6 +102,26 @@ const DEMO_GAMES: DemoGameSeed[] = [
         totalPoolInr: 184200,
         payoutInr: 98100,
         minutesAgo: 40,
+        winners: [
+          {
+            playerCode: "PLR-4102",
+            playerName: "Rohan Deshmukh",
+            ticketCode: "TKT-LD11-881",
+            regionLabel: "Maharashtra",
+            betAmountInr: 6400,
+            payoutInr: 57600,
+            status: "CREDITED",
+          },
+          {
+            playerCode: "PLR-2984",
+            playerName: "Ananya Nair",
+            ticketCode: "TKT-LD11-904",
+            regionLabel: "Kerala",
+            betAmountInr: 4500,
+            payoutInr: 40500,
+            status: "CREDITED",
+          },
+        ],
       },
       {
         roundNumber: 10,
@@ -101,6 +131,26 @@ const DEMO_GAMES: DemoGameSeed[] = [
         totalPoolInr: 162450,
         payoutInr: 74700,
         minutesAgo: 70,
+        winners: [
+          {
+            playerCode: "PLR-5521",
+            playerName: "Vikram Rathore",
+            ticketCode: "TKT-LD10-412",
+            regionLabel: "Rajasthan",
+            betAmountInr: 5000,
+            payoutInr: 45000,
+            status: "CREDITED",
+          },
+          {
+            playerCode: "PLR-1890",
+            playerName: "Sneha Kulkarni",
+            ticketCode: "TKT-LD10-519",
+            regionLabel: "Karnataka",
+            betAmountInr: 3300,
+            payoutInr: 29700,
+            status: "CREDITED",
+          },
+        ],
       },
     ],
     stakes: [
@@ -163,6 +213,35 @@ const DEMO_GAMES: DemoGameSeed[] = [
         totalPoolInr: 563110,
         payoutInr: 312640,
         minutesAgo: 25,
+        winners: [
+          {
+            playerCode: "PLR-7731",
+            playerName: "Karanvir Gill",
+            ticketCode: "TKT-L36-701",
+            regionLabel: "Punjab",
+            betAmountInr: 4500,
+            payoutInr: 144000,
+            status: "CREDITED",
+          },
+          {
+            playerCode: "PLR-6204",
+            playerName: "Meera Krishnan",
+            ticketCode: "TKT-L36-734",
+            regionLabel: "Tamil Nadu",
+            betAmountInr: 3270,
+            payoutInr: 104640,
+            status: "CREDITED",
+          },
+          {
+            playerCode: "PLR-3349",
+            playerName: "Arjun Malhotra",
+            ticketCode: "TKT-L36-758",
+            regionLabel: "Delhi NCR",
+            betAmountInr: 2000,
+            payoutInr: 64000,
+            status: "CREDITED",
+          },
+        ],
       },
       {
         roundNumber: 6,
@@ -172,6 +251,26 @@ const DEMO_GAMES: DemoGameSeed[] = [
         totalPoolInr: 492800,
         payoutInr: 217600,
         minutesAgo: 55,
+        winners: [
+          {
+            playerCode: "PLR-8812",
+            playerName: "Siddharth Joshi",
+            ticketCode: "TKT-L36-602",
+            regionLabel: "Gujarat",
+            betAmountInr: 4000,
+            payoutInr: 128000,
+            status: "CREDITED",
+          },
+          {
+            playerCode: "PLR-4910",
+            playerName: "Priya Chatterjee",
+            ticketCode: "TKT-L36-645",
+            regionLabel: "West Bengal",
+            betAmountInr: 2800,
+            payoutInr: 89600,
+            status: "CREDITED",
+          },
+        ],
       },
     ],
     stakes: buildLucky36Stakes(),
@@ -230,20 +329,38 @@ async function seedDemoCommandCenter() {
       const histOpensAt = new Date(
         histClosesAt.getTime() - gameSeed.roundDurationSeconds * 1000,
       );
-      await db.insert(drawRounds).values({
-        gameId: gameSeed.id,
-        roundNumber: hist.roundNumber,
-        roundCode: hist.roundCode,
-        status: "FINALIZED",
-        opensAt: histOpensAt,
-        closesAt: histClosesAt,
-        winningNumber: hist.winningNumber,
-        declarationMode: hist.declarationMode,
-        totalPoolInr: hist.totalPoolInr,
-        payoutInr: hist.payoutInr,
-        netHouseProfitInr: hist.totalPoolInr - hist.payoutInr,
-        declaredAt: histClosesAt,
-      });
+      const [histRound] = await db
+        .insert(drawRounds)
+        .values({
+          gameId: gameSeed.id,
+          roundNumber: hist.roundNumber,
+          roundCode: hist.roundCode,
+          status: "FINALIZED",
+          opensAt: histOpensAt,
+          closesAt: histClosesAt,
+          winningNumber: hist.winningNumber,
+          declarationMode: hist.declarationMode,
+          totalPoolInr: hist.totalPoolInr,
+          payoutInr: hist.payoutInr,
+          netHouseProfitInr: hist.totalPoolInr - hist.payoutInr,
+          declaredAt: histClosesAt,
+        })
+        .returning();
+
+      if (histRound && hist.winners.length > 0) {
+        await db.insert(roundWinners).values(
+          hist.winners.map((w) => ({
+            roundId: histRound.id,
+            playerCode: w.playerCode,
+            playerName: w.playerName,
+            ticketCode: w.ticketCode,
+            regionLabel: w.regionLabel,
+            betAmountInr: w.betAmountInr,
+            payoutInr: w.payoutInr,
+            status: w.status,
+          })),
+        );
+      }
     }
 
     const opensAt = new Date(

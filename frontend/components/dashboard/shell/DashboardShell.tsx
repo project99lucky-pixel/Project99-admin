@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { LiveCommandCenter } from "@/components/dashboard/command-center/LiveCommandCenter";
 import { ResultControlPanel } from "@/components/dashboard/result-control/ResultControlPanel";
+import { ResultsWinnersPanel } from "@/components/dashboard/results-winners/ResultsWinnersPanel";
 import { getPlatformStatus } from "@/lib/platform";
 import type { AdminProfile, PlatformStatus } from "@/lib/types";
 import { DashboardHeader } from "./DashboardHeader";
@@ -118,6 +119,11 @@ export function DashboardShell({
               <ResultControlPanel
                 admin={admin}
                 initialContext={resultControlContext}
+              />
+            ) : activeSection === "results-winners" ? (
+              <ResultsWinnersPanel
+                admin={admin}
+                onOpenResultControl={handleOpenResultControl}
               />
             ) : (
               <>
