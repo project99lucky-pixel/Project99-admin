@@ -17,6 +17,7 @@ import type { AdminProfile, PlatformStatus } from "@/lib/types";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardSidebar } from "./DashboardSidebar";
 import {
+  canAccessNavSection,
   DASHBOARD_NAV_ITEMS,
   type DashboardSectionId,
 } from "./nav-items";
@@ -82,16 +83,30 @@ export function DashboardShell({
     };
   }, [admin.role]);
 
+  function handleSelectSection(next: DashboardSectionId) {
+    const targetNav = DASHBOARD_NAV_ITEMS.find((item) => item.id === next);
+    if (!targetNav || !canAccessNavSection(targetNav, admin.role)) {
+      setActiveSection("command-center");
+      return;
+    }
+    setActiveSection(next);
+  }
+
   function handleOpenResultControl(gameId: string, numberValue?: number) {
+    if (admin.role !== "super") return;
     setResultControlContext(
       numberValue !== undefined ? { gameId, numberValue } : { gameId },
     );
     setActiveSection("result-control");
   }
 
-  const currentNav =
+  const requestedNav =
     DASHBOARD_NAV_ITEMS.find((item) => item.id === activeSection) ??
     DASHBOARD_NAV_ITEMS[0];
+  const currentNav = canAccessNavSection(requestedNav, admin.role)
+    ? requestedNav
+    : DASHBOARD_NAV_ITEMS[0];
+  const effectiveSection = currentNav.id;
 
   const ActiveIcon = currentNav.icon;
 
@@ -102,12 +117,12 @@ export function DashboardShell({
       <div className="min-h-screen flex w-full">
         <DashboardSidebar
           admin={admin}
-          activeSection={activeSection}
+          activeSection={effectiveSection}
           pendingWithdrawalsCount={pendingWithdrawalsCount}
           collapsed={sidebarCollapsed}
           mobileOpen={mobileNavOpen}
           signingOut={signingOut}
-          onSelectSection={setActiveSection}
+          onSelectSection={handleSelectSection}
           onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
           onCloseMobile={() => setMobileNavOpen(false)}
           onSignOut={onSignOut}
@@ -129,35 +144,35 @@ export function DashboardShell({
           />
 
           <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-4 lg:py-5 flex flex-col gap-4 lg:gap-5">
-            {activeSection === "command-center" ? (
+            {effectiveSection === "command-center" ? (
               <LiveCommandCenter
                 admin={admin}
                 onOpenResultControl={handleOpenResultControl}
               />
-            ) : activeSection === "result-control" ? (
+            ) : effectiveSection === "result-control" ? (
               <ResultControlPanel
                 admin={admin}
                 initialContext={resultControlContext}
               />
-            ) : activeSection === "results-winners" ? (
+            ) : effectiveSection === "results-winners" ? (
               <ResultsWinnersPanel
                 admin={admin}
                 onOpenResultControl={handleOpenResultControl}
               />
-            ) : activeSection === "withdrawals" ? (
+            ) : effectiveSection === "withdrawals" ? (
               <WithdrawalsPanel
                 admin={admin}
                 onPendingCountChange={setPendingWithdrawalsCount}
               />
-            ) : activeSection === "admin-management" ? (
+            ) : effectiveSection === "admin-management" ? (
               <AdminManagementPanel admin={admin} />
-            ) : activeSection === "player-management" ? (
+            ) : effectiveSection === "player-management" ? (
               <PlayerManagementPanel admin={admin} />
-            ) : activeSection === "coupons-hub" ? (
+            ) : effectiveSection === "coupons-hub" ? (
               <CouponsHubPanel admin={admin} />
-            ) : activeSection === "ledger-audit" ? (
+            ) : effectiveSection === "ledger-audit" ? (
               <LedgerAuditPanel admin={admin} />
-            ) : activeSection === "game-engine" ? (
+            ) : effectiveSection === "game-engine" ? (
               <GameEnginePanel
                 admin={admin}
                 platform={platform}

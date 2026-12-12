@@ -189,28 +189,19 @@ export function ResultsWinnersPanel({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={!isSuper}
-          title={
-            isSuper
-              ? "Open Super Admin Result Control"
-              : "Result Control is restricted to Super Admin accounts"
-          }
-          onClick={() => {
-            if (!isSuper) return;
-            onOpenResultControl(gameCards[0]?.gameId ?? "lucky-dice");
-          }}
-          className={cn(
-            "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-mono text-label-md font-bold uppercase tracking-wider transition-all",
-            isSuper
-              ? "bg-accent text-on-accent clay-btn-yellow cursor-pointer"
-              : "border border-outline-variant/70 bg-surface-container text-on-surface-variant opacity-60 cursor-not-allowed",
-          )}
-        >
-          <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-          <span>Manage Live Results</span>
-        </button>
+        {isSuper && (
+          <button
+            type="button"
+            title="Open Super Admin Result Control"
+            onClick={() =>
+              onOpenResultControl(gameCards[0]?.gameId ?? "lucky-dice")
+            }
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-mono text-label-md font-bold uppercase tracking-wider transition-all bg-accent text-on-accent clay-btn-yellow cursor-pointer"
+          >
+            <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+            <span>Manage Live Results</span>
+          </button>
+        )}
       </div>
 
       {error && (

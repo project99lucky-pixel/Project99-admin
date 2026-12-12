@@ -33,6 +33,15 @@ export interface DashboardNavItem {
   requiredRole?: AdminRole;
 }
 
+export function canAccessNavSection(
+  item: DashboardNavItem,
+  role: AdminRole,
+): boolean {
+  if (item.superAdminOnly && role !== "super") return false;
+  if (item.requiredRole && item.requiredRole !== role) return false;
+  return true;
+}
+
 export const DASHBOARD_NAV_ITEMS: ReadonlyArray<DashboardNavItem> = [
   {
     id: "command-center",
@@ -64,6 +73,7 @@ export const DASHBOARD_NAV_ITEMS: ReadonlyArray<DashboardNavItem> = [
     icon: Banknote,
     group: "command",
     superAdminOnly: true,
+    requiredRole: "super",
   },
   {
     id: "admin-management",

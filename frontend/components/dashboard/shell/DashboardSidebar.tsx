@@ -13,6 +13,7 @@ import {
 import type { AdminProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
+  canAccessNavSection,
   DASHBOARD_NAV_ITEMS,
   type DashboardNavItem,
   type DashboardSectionId,
@@ -56,8 +57,8 @@ export function DashboardSidebar({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen, onCloseMobile]);
 
-  const visibleItems = DASHBOARD_NAV_ITEMS.filter(
-    (item) => !item.requiredRole || item.requiredRole === admin.role,
+  const visibleItems = DASHBOARD_NAV_ITEMS.filter((item) =>
+    canAccessNavSection(item, admin.role),
   );
   const commandItems = visibleItems.filter((item) => item.group === "command");
   const controlItems = visibleItems.filter((item) => item.group === "control");
