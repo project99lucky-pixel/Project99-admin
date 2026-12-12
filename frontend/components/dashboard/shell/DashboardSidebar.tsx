@@ -169,9 +169,9 @@ export function DashboardSidebar({
   function renderSidebarContent(isCompact: boolean, showMobileClose: boolean) {
     return (
       <div className="relative flex h-full flex-col justify-between overflow-hidden bg-gradient-to-b from-primary-container/25 via-transparent to-accent-container/10">
-        {/* Top Section: Crest Header + VIP Operator Pass + Nav */}
+
         <div className="flex flex-col min-h-0 flex-1">
-          {/* Brand Crest Header */}
+
           <div
             className={cn(
               "flex items-center gap-2.5 px-4 py-3.5 border-b border-outline-variant/60",
@@ -237,7 +237,6 @@ export function DashboardSidebar({
             </div>
           )}
 
-          {/* VIP Operator Pass Card */}
           <div className={cn("px-3.5 pt-3.5", isCompact && "px-2.5")}>
             <div
               className={cn(
@@ -305,7 +304,6 @@ export function DashboardSidebar({
             </div>
           </div>
 
-          {/* Sectioned Navigation Menu */}
           <nav
             aria-label="Command center navigation"
             className="mt-2 px-3 flex-1 overflow-y-auto scrollbar-none flex flex-col gap-2 pb-2"
@@ -315,7 +313,6 @@ export function DashboardSidebar({
           </nav>
         </div>
 
-        {/* Bottom Sign Out + Status Capsule */}
         <div className="px-3.5 pb-3.5 pt-2.5 border-t border-outline-variant/60 flex flex-col gap-2.5">
           <button
             type="button"
@@ -354,7 +351,7 @@ export function DashboardSidebar({
 
   return (
     <>
-      {/* Desktop Floating Glass Vault Dock (lg+) */}
+
       <aside
         className={cn(
           "hidden lg:flex lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:p-3 lg:pr-0 transition-[width] duration-200 ease-out",
@@ -366,7 +363,6 @@ export function DashboardSidebar({
         </div>
       </aside>
 
-      {/* Mobile & Tablet Slide-Over Drawer (<lg) */}
       {mobileOpen && (
         <div
           className="fixed inset-0 z-50 lg:hidden flex"

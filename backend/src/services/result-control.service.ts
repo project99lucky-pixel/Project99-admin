@@ -290,7 +290,6 @@ export function selectFallbackWinningNumber(
     );
   }
 
-  // random_profitable: pick uniformly among qualifying safe numbers
   const randomIdx = Math.floor(Math.random() * candidates.length);
   return candidates[randomIdx] ?? candidates[0] ?? null;
 }
@@ -328,7 +327,6 @@ export function createResultControlService(
       return updated;
     }
 
-    // In case a concurrent call finalized first, read the finalized record
     const existing = await repo.findRoundById(round.id);
     return existing ?? round;
   }
@@ -392,7 +390,6 @@ export function createResultControlService(
       ? await repo.listRoundStakes(latestRound.id)
       : [];
 
-    // Execute zero-loss Auto-Fallback if an active round has reached 00:00
     if (
       latestRound &&
       latestRound.status !== "FINALIZED" &&

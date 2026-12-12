@@ -15,7 +15,6 @@ export function createResultsWinnersRouter(
   const controller = createResultsWinnersController(resultsWinnersService);
   const requireAuth = createRequireAuth(authService.authenticateSession);
 
-  // Accessible to both Super Admin and Regional Admin
   router.use(requireAuth);
 
   router.get("/", controller.getSnapshot);

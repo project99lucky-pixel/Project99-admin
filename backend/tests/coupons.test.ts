@@ -285,7 +285,6 @@ test("Coupons Hub API supports summary metrics, filtering, generating vouchers, 
       assert.equal(listBody.data.summary.activeUnredeemedValueInr, 50000);
       assert.equal(listBody.data.summary.redeemedVolumeInr, 2500);
 
-      // Filter by code search
       const searchRes = await fetch(`${baseUrl}/api/coupons?q=GOLD`, {
         headers: { Cookie: superCookie },
       });
@@ -295,7 +294,6 @@ test("Coupons Hub API supports summary metrics, filtering, generating vouchers, 
       assert.equal(searchBody.data.items.length, 1);
       assert.equal(searchBody.data.items[0]?.code, "L99-GOLD-9482");
 
-      // Redeem L99-GOLD-9482 into regionalAdmin (+50,000)
       const adminCouponId = searchBody.data.items[0]!.id;
       const redeemRes = await fetch(
         `${baseUrl}/api/coupons/${adminCouponId}/redeem`,
@@ -311,7 +309,6 @@ test("Coupons Hub API supports summary metrics, filtering, generating vouchers, 
       assert.equal(redeemRes.status, 200);
       assert.equal(regionalAdmin.walletBalanceInr, 65000);
 
-      // Double redemption rejected with 409
       const dupRedeem = await fetch(
         `${baseUrl}/api/coupons/${adminCouponId}/redeem`,
         {

@@ -130,7 +130,7 @@ export const drizzleLedgerRepository: LedgerRepository = {
 };
 
 function sanitizeCsvCell(value: string): string {
-  // Neutralize spreadsheet formula prefixes (=, @, tab, CR) and +/- followed by non-digit
+
   const safe =
     /^[=@\t\r]/.test(value) || /^[+-](?![0-9.])/.test(value)
       ? `'${value}`

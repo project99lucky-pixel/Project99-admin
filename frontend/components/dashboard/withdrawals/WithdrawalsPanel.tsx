@@ -167,7 +167,7 @@ export function WithdrawalsPanel({
     setFeedback(null);
     const res = await approveWithdrawalRequest(item.id);
     if (res.success && res.data) {
-      // Respect currently selected filter if user is on a filtered tab
+
       if (statusFilter === "ALL") {
         applySnapshot(res.data);
       } else {
@@ -283,7 +283,7 @@ export function WithdrawalsPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Header */}
+
       <div className="flex flex-col gap-0.5">
         <h2 className="font-headline text-headline-lg text-on-surface">
           Player Withdrawal Requests
@@ -294,7 +294,6 @@ export function WithdrawalsPanel({
         </p>
       </div>
 
-      {/* Top 3 KPI Summary Cards */}
       <section
         aria-label="Withdrawal summary metrics"
         className="grid grid-cols-1 md:grid-cols-3 gap-4"
@@ -356,7 +355,6 @@ export function WithdrawalsPanel({
         </div>
       )}
 
-      {/* Withdrawal Queue Card */}
       <section
         aria-label="Withdrawal queue"
         className="rounded-2xl glass-panel border border-outline-variant/80 overflow-hidden"
@@ -423,7 +421,7 @@ export function WithdrawalsPanel({
                       key={item.id}
                       className="hover:bg-surface-bright/40 transition-colors"
                     >
-                      {/* Request ID + Timestamp */}
+
                       <td className="py-4 px-5 whitespace-nowrap">
                         <div className="font-mono text-label-lg font-bold text-on-surface">
                           {item.requestCode}
@@ -433,7 +431,6 @@ export function WithdrawalsPanel({
                         </div>
                       </td>
 
-                      {/* Player & Admin */}
                       <td className="py-4 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-on-surface">
@@ -451,17 +448,14 @@ export function WithdrawalsPanel({
                         </div>
                       </td>
 
-                      {/* Amount */}
                       <td className="py-4 px-4 font-mono text-label-lg font-bold text-on-surface tabular-nums whitespace-nowrap">
                         {formatINR(item.amountInr)}
                       </td>
 
-                      {/* Payout Channel */}
                       <td className="py-4 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
                         {item.payoutMethod} &bull; {item.payoutDestination}
                       </td>
 
-                      {/* Status */}
                       <td className="py-4 px-4 whitespace-nowrap">
                         <span
                           className={cn(
@@ -473,7 +467,6 @@ export function WithdrawalsPanel({
                         </span>
                       </td>
 
-                      {/* Actions */}
                       <td className="py-4 px-5 text-right whitespace-nowrap">
                         {item.status === "REQUESTED" && (
                           <div className="inline-flex items-center gap-2">

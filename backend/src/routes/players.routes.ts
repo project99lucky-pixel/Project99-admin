@@ -15,7 +15,6 @@ export function createPlayersRouter(
   const controller = createPlayersController(playersService);
   const requireAuth = createRequireAuth(authService.authenticateSession);
 
-  // Accessible to both Super Admin (all players) and Regional Admin (assigned players)
   router.use(requireAuth);
 
   router.get("/", controller.listPlayers);

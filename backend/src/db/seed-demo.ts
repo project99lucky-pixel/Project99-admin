@@ -66,7 +66,7 @@ function buildLucky36Stakes(): Array<{
   }> = [];
 
   for (let n = 1; n <= 36; n++) {
-    // Give a few spikes (#7, #19, #27) and varied lower-risk numbers
+
     let stake = 7200 + ((n * 1937) % 11500);
     let bets = 18 + ((n * 11) % 34);
     if (n === 7) {
@@ -313,7 +313,6 @@ const DEMO_GAMES: DemoGameSeed[] = [
 async function seedDemoCommandCenter() {
   const now = new Date();
 
-  // Remove older demo games so only the two configured demo games exist
   await db.delete(games);
 
   for (const gameSeed of DEMO_GAMES) {
@@ -424,7 +423,6 @@ async function seedDemoCommandCenter() {
     );
   }
 
-  // Seed demo players and withdrawal queue matching dashboard reference
   await db.delete(withdrawalRequests);
   await db.delete(players);
 

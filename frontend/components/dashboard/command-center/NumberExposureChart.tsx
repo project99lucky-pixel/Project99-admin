@@ -35,7 +35,7 @@ export function NumberExposureChart({
     ...items.map((i) => Math.max(i.totalStakeInr, i.potentialPayoutInr)),
     100000,
   );
-  // Round Y-axis ceiling to nearest clean 100k step
+
   const step = rawMax > 400000 ? 100000 : 50000;
   const yMax = Math.ceil(rawMax / step) * step;
   const yTicks = [yMax, Math.round(yMax * 0.75), Math.round(yMax * 0.5), Math.round(yMax * 0.25), 0];
@@ -49,7 +49,7 @@ export function NumberExposureChart({
 
   return (
     <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 sm:p-6 flex flex-col gap-4">
-      {/* Header */}
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h3 className="font-headline text-title-lg sm:text-headline-md text-on-surface">
@@ -65,7 +65,6 @@ export function NumberExposureChart({
         </span>
       </div>
 
-      {/* Centered Legend */}
       <div className="flex flex-wrap items-center justify-center gap-5 font-mono text-[11px] text-on-surface-variant">
         <span className="inline-flex items-center gap-2">
           <span className="w-6 h-2.5 rounded-sm bg-accent" />
@@ -77,16 +76,14 @@ export function NumberExposureChart({
         </span>
       </div>
 
-      {/* Y-Axis + Paired Candlestick Bars */}
       <div className="flex gap-2.5">
-        {/* Y-Axis Labels */}
+
         <div className="h-56 flex flex-col justify-between items-end pr-1 font-mono text-[10px] text-outline select-none shrink-0">
           {yTicks.map((tick) => (
             <span key={tick}>{formatCompactInr(tick)}</span>
           ))}
         </div>
 
-        {/* Scrollable Plot Area */}
         <div className="relative flex-1 min-w-0 overflow-x-auto scrollbar-none">
           <div
             className={cn(
@@ -94,7 +91,7 @@ export function NumberExposureChart({
               isWide ? "min-w-[780px]" : "w-full",
             )}
           >
-            {/* Horizontal Gridlines */}
+
             <div
               aria-hidden="true"
               className="absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between pointer-events-none"
@@ -133,7 +130,7 @@ export function NumberExposureChart({
                   )}
                 >
                   <div className="w-full flex-1 flex items-end justify-center gap-1">
-                    {/* Bar 1: Total Stake (Gold) */}
+
                     <div
                       style={{ height: `${stakeHeight}%` }}
                       className={cn(
@@ -141,7 +138,7 @@ export function NumberExposureChart({
                         isWide ? "w-2" : "w-3 sm:w-4",
                       )}
                     />
-                    {/* Bar 2: Potential Payout (Red if > pool, Emerald if <= pool) */}
+
                     <div
                       style={{ height: `${payoutHeight}%` }}
                       className={cn(
@@ -173,7 +170,6 @@ export function NumberExposureChart({
         </div>
       </div>
 
-      {/* Live Hovered Inspector Strip */}
       {activeItem && (
         <div className="rounded-xl bg-surface-container-lowest/75 clay-input border border-outline-variant/60 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
           <span className="text-on-surface">

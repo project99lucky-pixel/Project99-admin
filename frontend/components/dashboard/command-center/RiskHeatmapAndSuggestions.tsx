@@ -44,7 +44,7 @@ export function RiskHeatmapAndSuggestions({
 }: RiskHeatmapAndSuggestionsProps) {
   return (
     <section className="rounded-2xl glass-panel border border-outline-variant/80 p-5 sm:p-6 flex flex-col gap-5">
-      {/* Header + Top-3 Inline Pick Pills */}
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
           <Sparkles
@@ -86,7 +86,6 @@ export function RiskHeatmapAndSuggestions({
         )}
       </div>
 
-      {/* Risk Heatmap Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
         {numberExposure.map((item) => {
           const style = HEATMAP_STYLES[item.riskLevel];

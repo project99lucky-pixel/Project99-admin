@@ -9,7 +9,6 @@ const ARGON2_OPTIONS: HashOptions & { raw: false } = {
   raw: false,
 };
 
-// Precomputed Argon2id dummy hash used to equalize timing when a userId is unknown
 let dummyHashPromise: Promise<string> | null = null;
 
 function getDummyHash(): Promise<string> {

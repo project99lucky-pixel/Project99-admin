@@ -20,10 +20,6 @@ function generateStrongPassword(): string {
   return Array.from(arr, (val) => chars[val % chars.length]!).join("");
 }
 
-/* -------------------------------------------------------------------------- */
-/* Create Regional Admin Modal                                                */
-/* -------------------------------------------------------------------------- */
-
 interface CreateRegionalAdminModalProps {
   open: boolean;
   submitting: boolean;
@@ -287,10 +283,6 @@ export function CreateRegionalAdminModal({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Top-Up Wallet Modal                                                        */
-/* -------------------------------------------------------------------------- */
-
 interface TopUpAdminWalletModalProps {
   adminTarget: ManagedAdmin | null;
   submitting: boolean;
@@ -449,10 +441,6 @@ export function TopUpAdminWalletModal({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Reset Regional Admin Password Modal                                        */
-/* -------------------------------------------------------------------------- */
 
 interface ResetRegionalPasswordModalProps {
   adminTarget: ManagedAdmin | null;
@@ -650,10 +638,6 @@ export function ResetRegionalPasswordModal({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Reset Super Admin Password Modal                                           */
-/* -------------------------------------------------------------------------- */
 
 interface ResetSuperPasswordModalProps {
   open: boolean;

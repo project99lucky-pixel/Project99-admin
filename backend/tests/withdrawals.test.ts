@@ -356,7 +356,7 @@ test("Withdrawals API enforces Super Admin RBAC, approval, secret code verificat
     };
     assert.equal(approveBody.data.summary.requestedCount, 0);
     assert.equal(approveBody.data.summary.pendingVerificationCount, 2);
-    // Wallet balance MUST remain unchanged before secret code verification
+
     assert.equal(player1.walletBalanceInr, 14500);
     assert.ok(approveBody.devVerificationCode);
   });

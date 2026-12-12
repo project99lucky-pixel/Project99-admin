@@ -22,10 +22,6 @@ function makeRandomCode(): string {
 
 const VALUE_PRESETS = [1000, 5000, 10000, 50000] as const;
 
-/* -------------------------------------------------------------------------- */
-/* Generate Coupon Modal                                                      */
-/* -------------------------------------------------------------------------- */
-
 interface GenerateCouponModalProps {
   open: boolean;
   actor: AdminProfile;
@@ -242,10 +238,6 @@ export function GenerateCouponModal({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Redeem Coupon Modal                                                        */
-/* -------------------------------------------------------------------------- */
 
 interface RedeemCouponModalProps {
   coupon: CouponItem | null;

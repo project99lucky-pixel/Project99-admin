@@ -262,7 +262,6 @@ test("Player Management API supports creating players, scoping Regional Admin vi
       assert.equal(b1.data.players[0]?.walletBalanceInr, 14500);
       vikramPlayerId = b1.data.players[0]!.id;
 
-      // Also create a player under Priya Nair
       const res2 = await fetch(`${baseUrl}/api/players`, {
         method: "POST",
         headers: {
@@ -283,7 +282,6 @@ test("Player Management API supports creating players, scoping Regional Admin vi
         (p) => p.playerCode === "L99-USR-8804",
       )!.id;
 
-      // Credit Rohan +500 via Super Admin (Vikram's wallet remains 10000)
       const creditRes = await fetch(
         `${baseUrl}/api/players/${vikramPlayerId}/credit`,
         {
@@ -298,7 +296,6 @@ test("Player Management API supports creating players, scoping Regional Admin vi
       assert.equal(creditRes.status, 200);
       assert.equal(regionalVikram.walletBalanceInr, 10000);
 
-      // Ban & unban Rohan
       const banRes = await fetch(
         `${baseUrl}/api/players/${vikramPlayerId}/status`,
         {
@@ -330,7 +327,6 @@ test("Player Management API supports creating players, scoping Regional Admin vi
       assert.equal(listBody.data.players.length, 1);
       assert.equal(listBody.data.players[0]?.playerCode, "L99-USR-8801");
 
-      // Cannot credit Priya's player (403)
       const forbiddenCredit = await fetch(
         `${baseUrl}/api/players/${priyaPlayerId}/credit`,
         {
@@ -344,7 +340,6 @@ test("Player Management API supports creating players, scoping Regional Admin vi
       );
       assert.equal(forbiddenCredit.status, 403);
 
-      // Vikram creates a player with ₹4,000 initial deposit -> deducts Vikram's wallet from ₹10,000 to ₹6,000
       const createRes = await fetch(`${baseUrl}/api/players`, {
         method: "POST",
         headers: {
@@ -362,7 +357,6 @@ test("Player Management API supports creating players, scoping Regional Admin vi
       assert.equal(createRes.status, 201);
       assert.equal(regionalVikram.walletBalanceInr, 6000);
 
-      // Exceeding remaining wallet balance (₹6,000) returns 409
       const overCredit = await fetch(
         `${baseUrl}/api/players/${vikramPlayerId}/credit`,
         {

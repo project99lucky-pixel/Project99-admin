@@ -181,7 +181,7 @@ export function CouponsHubPanel({ admin }: CouponsHubPanelProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Bar */}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-lg text-on-surface">
@@ -206,7 +206,6 @@ export function CouponsHubPanel({ admin }: CouponsHubPanelProps) {
         </button>
       </div>
 
-      {/* Top 3 KPI Summary Cards */}
       <section
         aria-label="Coupon metrics"
         className="grid grid-cols-1 md:grid-cols-3 gap-4"
@@ -268,13 +267,12 @@ export function CouponsHubPanel({ admin }: CouponsHubPanelProps) {
         </div>
       )}
 
-      {/* Coupons Table Card */}
       <section
         aria-label="Coupon vouchers list"
         className="rounded-2xl glass-panel border border-outline-variant/80 overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-outline-variant/60 flex flex-wrap items-center justify-between gap-3">
-          {/* Search Input */}
+
           <div className="relative w-full sm:w-72">
             <Search
               className="size-4 text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -290,7 +288,6 @@ export function CouponsHubPanel({ admin }: CouponsHubPanelProps) {
             />
           </div>
 
-          {/* Filter Tabs */}
           <div
             role="tablist"
             aria-label="Filter coupons by status"

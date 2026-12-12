@@ -1,7 +1,5 @@
 import { cn } from "@/lib/utils";
 
-// logo component
-
 interface RoyalDrawBrandProps {
   compact?: boolean;
   showSubtitle?: boolean;

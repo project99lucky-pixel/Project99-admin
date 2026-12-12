@@ -83,7 +83,7 @@ export function LiveCommandCenter({
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
-      {/* Top Bar: Title + Game Switcher + Open Result Control */}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-lg text-on-surface">

@@ -248,7 +248,7 @@ export function AdminManagementPanel({ admin }: AdminManagementPanelProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Bar: Title + Reset Super Admin Pass + Create Admin */}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-lg text-on-surface">
@@ -290,7 +290,6 @@ export function AdminManagementPanel({ admin }: AdminManagementPanelProps) {
         </div>
       </div>
 
-      {/* One-time Issued Credentials Copy Banner */}
       {issuedCredentials && (
         <div className="rounded-xl border border-gold-border/65 bg-accent-container/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 font-body text-body-md text-on-surface">
@@ -364,7 +363,6 @@ export function AdminManagementPanel({ admin }: AdminManagementPanelProps) {
         </div>
       )}
 
-      {/* Regional Admins Table */}
       <section
         aria-label="Regional admin accounts"
         className="rounded-2xl glass-panel border border-outline-variant/80 overflow-hidden"
@@ -403,7 +401,7 @@ export function AdminManagementPanel({ admin }: AdminManagementPanelProps) {
                       key={item.id}
                       className="hover:bg-surface-bright/40 transition-colors"
                     >
-                      {/* Admin Details */}
+
                       <td className="py-4 px-5 whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           <span className="w-9 h-9 rounded-full bg-accent-container/75 border border-gold-border/60 flex items-center justify-center font-mono text-label-md font-bold text-amber-800 dark:text-accent shrink-0">
@@ -420,23 +418,19 @@ export function AdminManagementPanel({ admin }: AdminManagementPanelProps) {
                         </div>
                       </td>
 
-                      {/* Region */}
                       <td className="py-4 px-4 text-on-surface-variant whitespace-nowrap">
                         {item.regionLabel}
                       </td>
 
-                      {/* Assigned Players */}
                       <td className="py-4 px-4 font-semibold text-on-surface whitespace-nowrap tabular-nums">
                         {item.assignedPlayersCount}{" "}
                         {item.assignedPlayersCount === 1 ? "player" : "players"}
                       </td>
 
-                      {/* Wallet Balance */}
                       <td className="py-4 px-4 font-mono text-label-lg font-bold text-amber-700 dark:text-accent whitespace-nowrap tabular-nums">
                         {formatINR(item.walletBalanceInr)}
                       </td>
 
-                      {/* Status */}
                       <td className="py-4 px-4 whitespace-nowrap">
                         <span
                           className={cn(
@@ -450,7 +444,6 @@ export function AdminManagementPanel({ admin }: AdminManagementPanelProps) {
                         </span>
                       </td>
 
-                      {/* Controls */}
                       <td className="py-4 px-5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           <button

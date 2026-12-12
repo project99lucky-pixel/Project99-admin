@@ -12,7 +12,7 @@ export function DashboardSkeleton() {
     <>
       <AmbientBackdrop />
       <div className="min-h-screen flex w-full">
-        {/* Desktop Floating Sidebar Skeleton */}
+
         <aside className="hidden lg:flex lg:w-[296px] lg:shrink-0 lg:h-screen lg:p-3 lg:pr-0">
           <div className="w-full h-full rounded-2xl glass-panel border border-gold-border/40 p-3.5 flex flex-col justify-between">
             <div className="flex flex-col gap-4">
@@ -31,7 +31,6 @@ export function DashboardSkeleton() {
           </div>
         </aside>
 
-        {/* Main Column Skeleton */}
         <div className="flex-1 min-w-0 flex flex-col">
           <div className="px-3 sm:px-5 lg:px-6 pt-3">
             <div className="h-16 rounded-2xl glass-panel border border-gold-border/40 px-4 sm:px-5 flex items-center justify-between">

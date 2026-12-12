@@ -246,7 +246,6 @@ test("Ledger & Audit Trail API computes totals, filters by admin scope & search 
       assert.equal(allBody.data.summary.netCalculatedInr, 109360);
       assert.equal(allBody.data.auditLogs.length, 2);
 
-      // Filter by Vikram Deshmukh
       const scopedRes = await fetch(
         `${baseUrl}/api/ledger?scope=${encodeURIComponent("Vikram Deshmukh")}`,
         { headers: { Cookie: superCookie } },
@@ -260,7 +259,6 @@ test("Ledger & Audit Trail API computes totals, filters by admin scope & search 
       assert.equal(scopedBody.data.summary.totalOutgoingInr, 15000);
       assert.equal(scopedBody.data.auditLogs.length, 1);
 
-      // CSV Export
       const csvRes = await fetch(`${baseUrl}/api/ledger/export?q=TXN-5008`, {
         headers: { Cookie: superCookie },
       });

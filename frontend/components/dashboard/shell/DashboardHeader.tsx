@@ -163,7 +163,7 @@ export function DashboardHeader({
     <>
       <div className="sticky top-0 z-30 px-3 sm:px-5 lg:px-6 pt-3">
         <header className="rounded-2xl glass-panel border border-gold-border/40 bg-gradient-to-r from-primary-container/20 via-transparent to-accent-container/10 px-3.5 sm:px-5">
-          {/* Primary Header Row */}
+
           <div className="h-16 flex items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <button
@@ -193,12 +193,10 @@ export function DashboardHeader({
               </div>
             </div>
 
-            {/* Right Controls */}
             <div className="flex items-center gap-2 shrink-0">
-              {/* Desktop/Tablet Timing Badge */}
+
               <div className="hidden md:flex">{renderTimingBadge(false)}</div>
 
-              {/* Global Platform Pause / Resume Control */}
               <button
                 type="button"
                 disabled={!isSuper || !platform}
@@ -227,10 +225,8 @@ export function DashboardHeader({
                 </span>
               </button>
 
-              {/* Theme Toggle */}
               <ThemeToggle compact />
 
-              {/* Sign Out / Switch Account */}
               <button
                 type="button"
                 onClick={onSignOut}
@@ -253,7 +249,6 @@ export function DashboardHeader({
             </div>
           </div>
 
-          {/* Mobile Timing Strip (<md) so Open/Closed & Hours remain visible */}
           <div className="md:hidden pb-2.5 pt-0.5 border-t border-outline-variant/45">
             {renderTimingBadge(true)}
           </div>

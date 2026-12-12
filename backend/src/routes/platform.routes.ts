@@ -18,10 +18,8 @@ export function createPlatformRouter(
   const controllers = createPlatformControllers(platformService);
   const requireAuth = createRequireAuth(authService.authenticateSession);
 
-  // Public read so both the admin dashboard and the player app can inspect live open/closed/paused state
   router.get("/status", controllers.getStatusController);
 
-  // Super Admin only mutations for global platform pause/resume and operating hours
   router.patch(
     "/pause",
     requireAuth,

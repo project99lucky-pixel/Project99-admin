@@ -10,7 +10,7 @@ import {
 } from "./schema/index.js";
 
 async function clearDemoCommandCenter() {
-  // Cascading deletes remove draw_rounds, round_number_stakes, round_winners, and game_cashflow_buckets
+
   const deletedLedger = await db
     .delete(ledgerTransactions)
     .returning({ id: ledgerTransactions.id });

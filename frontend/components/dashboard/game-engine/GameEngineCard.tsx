@@ -65,7 +65,7 @@ export function GameEngineCard({
       aria-label={`${game.name} engine configuration`}
       className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col gap-4"
     >
-      {/* Card Header */}
+
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-10 h-10 rounded-xl bg-accent-container/70 border border-gold-border/50 flex items-center justify-center text-amber-800 dark:text-accent shrink-0">
@@ -95,7 +95,6 @@ export function GameEngineCard({
         </span>
       </div>
 
-      {/* 6 Summary Tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
         <div className="rounded-xl border border-outline-variant/70 bg-surface-container/60 p-3 flex flex-col gap-1">
           <span className="font-body text-label-sm text-on-surface-variant">
@@ -152,7 +151,6 @@ export function GameEngineCard({
         </div>
       </div>
 
-      {/* Live Engine Rules Editable Box */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -253,7 +251,6 @@ export function GameEngineCard({
         </div>
       </form>
 
-      {/* Card Footer */}
       <div className="pt-1 border-t border-outline-variant/50 flex items-center justify-between gap-3">
         <button
           type="button"

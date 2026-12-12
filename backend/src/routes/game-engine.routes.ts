@@ -15,7 +15,6 @@ export function createGameEngineRouter(
   const controller = createGameEngineController(gameEngineService);
   const requireAuth = createRequireAuth(authService.authenticateSession);
 
-  // Restricted exclusively to Super Admin
   router.use(requireAuth, requireRole("super"));
 
   router.get("/", controller.listGames);

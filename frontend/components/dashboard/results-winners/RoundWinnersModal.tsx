@@ -42,7 +42,7 @@ export function RoundWinnersModal({
       }}
     >
       <div className="w-full max-w-2xl rounded-2xl glass-panel border border-gold-border/60 shadow-2xl overflow-hidden bg-surface">
-        {/* Header */}
+
         <div className="px-5 py-4 border-b border-outline-variant/60 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-accent-container/80 border border-gold-border/60 flex items-center justify-center text-amber-800 dark:text-accent shrink-0">
@@ -72,7 +72,6 @@ export function RoundWinnersModal({
           </button>
         </div>
 
-        {/* Body */}
         <div className="p-5 flex flex-col gap-4 max-h-[75vh] overflow-y-auto">
           {loading ? (
             <div className="h-44 rounded-xl bg-surface-container/60 animate-pulse" />

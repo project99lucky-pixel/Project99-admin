@@ -101,7 +101,6 @@ export function ResultControlPanel({
     [applySnapshot, isSuper],
   );
 
-  // Sync incoming navigation context when opened from Live Command Center
   useEffect(() => {
     if (!initialContext) return;
     const timer = window.setTimeout(() => {
@@ -161,7 +160,6 @@ export function ResultControlPanel({
     remainingSeconds > 0 &&
     remainingSeconds <= (round?.unlockWindowSeconds ?? 60);
 
-  // Trigger a refresh once countdown ticks down to 00:00 so Auto-Fallback persists immediately
   useEffect(() => {
     if (!round || round.status === "FINALIZED") return;
     if (remainingSeconds > 0) {
@@ -298,7 +296,7 @@ export function ResultControlPanel({
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
-      {/* Top Bar: Header + Game Switcher + Simulate Final Countdown */}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-lg text-on-surface">
@@ -311,7 +309,7 @@ export function ResultControlPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Game Switcher */}
+
           <div
             role="tablist"
             aria-label="Select game for result control"
@@ -383,14 +381,13 @@ export function ResultControlPanel({
         </div>
       )}
 
-      {/* Main Content Split: 8 cols Number Grid Card + 4 cols Preview & Auto-Fallback */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* Left Main Card: Active Round Pool + Lock Banner + Selectable Number Grid */}
+
         <section
           aria-label="Active round number selection"
           className="xl:col-span-8 rounded-2xl glass-panel border border-outline-variant/80 p-5 sm:p-6 flex flex-col gap-4"
         >
-          {/* Card Header: Game — Window ID + Badge | Time Remaining */}
+
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex flex-col gap-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -446,7 +443,6 @@ export function ResultControlPanel({
             </div>
           </div>
 
-          {/* Countdown Lock / Unlock Notice Banner */}
           {effectivePhase === "BETTING_OPEN_LOCKED" && round && (
             <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-amber-800 dark:text-amber-300 font-body text-body-md">
@@ -490,7 +486,6 @@ export function ResultControlPanel({
             </div>
           )}
 
-          {/* Selectable Numbers Grid */}
           {exposures.length === 0 ? (
             <div className="rounded-xl border border-dashed border-outline-variant p-8 text-center font-body text-body-md text-on-surface-variant">
               No number stakes found for this round.
@@ -576,9 +571,8 @@ export function ResultControlPanel({
           )}
         </section>
 
-        {/* Right Column: Declaration Preview + Auto-Fallback Engine */}
         <aside className="xl:col-span-4 flex flex-col gap-4">
-          {/* Declaration Preview Card */}
+
           <section
             aria-label="Declaration preview"
             className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col gap-4"
@@ -699,7 +693,6 @@ export function ResultControlPanel({
             )}
           </section>
 
-          {/* Auto-Fallback Engine Card */}
           <section
             aria-label="Auto-Fallback Engine"
             className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col gap-4"
@@ -767,7 +760,6 @@ export function ResultControlPanel({
         </aside>
       </div>
 
-      {/* Bottom History Table */}
       <RecentRoundHistoryTable history={snapshot?.history ?? []} />
     </div>
   );

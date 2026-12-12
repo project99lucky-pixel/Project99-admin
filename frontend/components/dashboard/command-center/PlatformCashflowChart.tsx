@@ -44,7 +44,7 @@ export function PlatformCashflowChart({
 
   return (
     <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 sm:p-6 flex flex-col justify-between gap-4">
-      {/* Header */}
+
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2">
@@ -75,7 +75,6 @@ export function PlatformCashflowChart({
         </span>
       </div>
 
-      {/* Total Incoming / Total Outgoing Boxes */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/70 p-3.5 flex flex-col gap-1">
           <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-outline">
@@ -96,7 +95,6 @@ export function PlatformCashflowChart({
         </div>
       </div>
 
-      {/* Category Bars Chart */}
       <div className="flex gap-2.5 pt-1">
         <div className="h-44 flex flex-col justify-between items-end pr-1 font-mono text-[10px] text-outline select-none shrink-0">
           {yTicks.map((tick) => (

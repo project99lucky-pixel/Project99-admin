@@ -104,8 +104,6 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
       <main className="min-h-screen px-4 py-2.5 sm:px-6 sm:py-3 lg:p-0 flex flex-col justify-between gap-2 sm:gap-2.5 lg:grid lg:grid-cols-12 lg:gap-0 relative z-10">
         <LoginShowcase />
 
-        {/* login page right side div  */}
-        {/* Right Glassmorphic Authentication Column */}
         <section className="lg:col-span-6 lg:p-section flex flex-col items-center justify-center lg:min-h-screen w-full max-w-xl lg:max-w-none mx-auto my-auto lg:my-0 py-0 lg:py-section">
           <div className="w-full max-w-xl lg:max-w-md flex flex-col gap-2 lg:gap-gutter-lg">
             {sessionBanner}
@@ -131,7 +129,6 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
                 </p>
               </header>
 
-              {/* Two-Role Claymorphic Switcher (Super Admin / Regional Admin) */}
               <div
                 className="grid grid-cols-2 gap-gutter-xs p-1 lg:p-1.5 rounded-lg bg-surface-container-lowest/90 border border-outline-variant clay-input"
                 role="tablist"
@@ -287,7 +284,6 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
               </form>
             </article>
 
-            {/* Audit Pill (Tablet & Laptop) */}
             <p className="hidden sm:flex items-center justify-center gap-gutter-xs text-center px-3 py-1 lg:py-1.5 rounded-full glass-tile self-center">
               <ShieldHalf
                 className="size-3.5 text-primary shrink-0"
@@ -300,7 +296,6 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
           </div>
         </section>
 
-        {/* Mobile & Tablet Footer (<1024px) */}
         <footer className="lg:hidden w-full max-w-xl mx-auto flex flex-col gap-gutter-sm pt-1.5 sm:pt-2 border-t border-outline-variant/80">
           <div className="flex flex-wrap items-center justify-between gap-gutter-sm sm:gap-gutter-md">
             <span

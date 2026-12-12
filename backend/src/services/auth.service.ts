@@ -253,7 +253,6 @@ export function createAuthService(repo: AuthRepository = drizzleAuthRepository) 
         };
       }
 
-      // Verify role strictly from the database record after password verification
       if (admin.role !== input.role) {
         return {
           ok: false,
@@ -349,9 +348,6 @@ export function createAuthService(repo: AuthRepository = drizzleAuthRepository) 
           now,
         });
 
-        // External email/2FA delivery integration point:
-        // Dispatch `rawResetToken` once an email/2FA provider is configured.
-        // Never log or return `rawResetToken`.
         void rawResetToken;
       }
 

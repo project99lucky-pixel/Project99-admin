@@ -242,7 +242,6 @@ test("Admin Management API supports creating Regional Admins, wallet top-ups, pa
       assert.equal(createBody.data.admins[0]?.walletBalanceInr, 250000);
       createdRegionalId = createBody.data.admins[0]!.id;
 
-      // Newly created regional admin can log in, and gets 403 on /api/admins
       const regLogin = await loginAs("L99-ADM-101", "Vikram@99", "regional");
       assert.equal(regLogin.status, 200);
       const regAdminsRes = await fetch(`${baseUrl}/api/admins`, {
@@ -250,7 +249,6 @@ test("Admin Management API supports creating Regional Admins, wallet top-ups, pa
       });
       assert.equal(regAdminsRes.status, 403);
 
-      // Duplicate userId rejected with 409
       const dupRes = await fetch(`${baseUrl}/api/admins`, {
         method: "POST",
         headers: {
@@ -312,7 +310,6 @@ test("Admin Management API supports creating Regional Admins, wallet top-ups, pa
       );
       assert.equal(newPassLogin.status, 200);
 
-      // Suspend revokes sessions and blocks login
       const suspendRes = await fetch(
         `${baseUrl}/api/admins/${createdRegionalId}/status`,
         {
@@ -366,13 +363,11 @@ test("Admin Management API supports creating Regional Admins, wallet top-ups, pa
       });
       assert.equal(okRes.status, 200);
 
-      // Current session stays valid
       const meRes = await fetch(`${baseUrl}/api/auth/me`, {
         headers: { Cookie: superCookie },
       });
       assert.equal(meRes.status, 200);
 
-      // New password works for fresh login
       const freshLogin = await loginAs(
         "SUPER-ROOT",
         "NewSuperPass#2026",

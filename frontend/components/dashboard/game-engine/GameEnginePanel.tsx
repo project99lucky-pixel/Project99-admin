@@ -222,7 +222,7 @@ export function GameEnginePanel({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Bar */}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-lg text-on-surface">
@@ -249,7 +249,6 @@ export function GameEnginePanel({
         </button>
       </div>
 
-      {/* Daily Operating Window (IST) Card */}
       <section
         aria-label="Daily operating window schedule"
         className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-wrap items-center justify-between gap-4"
@@ -321,7 +320,6 @@ export function GameEnginePanel({
         </div>
       )}
 
-      {/* Game Cards Grid */}
       <section
         aria-label="Configured games"
         className="grid grid-cols-1 xl:grid-cols-2 gap-4"

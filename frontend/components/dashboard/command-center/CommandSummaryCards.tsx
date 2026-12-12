@@ -53,7 +53,7 @@ export function CommandSummaryCards({ snapshot }: CommandSummaryCardsProps) {
       aria-label="Live round metrics"
       className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
     >
-      {/* 1. Current Round Pool */}
+
       <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col justify-between gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-col gap-1.5">
@@ -80,7 +80,6 @@ export function CommandSummaryCards({ snapshot }: CommandSummaryCardsProps) {
         </div>
       </div>
 
-      {/* 2. Betting Window Timer */}
       <div className="rounded-2xl glass-panel border border-gold-border/65 p-5 flex flex-col justify-between gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-col gap-1.5 min-w-0">
@@ -110,7 +109,6 @@ export function CommandSummaryCards({ snapshot }: CommandSummaryCardsProps) {
         </span>
       </div>
 
-      {/* 3. House-Safe Numbers */}
       <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col justify-between gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-col gap-1.5">
@@ -140,7 +138,6 @@ export function CommandSummaryCards({ snapshot }: CommandSummaryCardsProps) {
         </div>
       </div>
 
-      {/* 4. Peak Liability Exposure */}
       <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col justify-between gap-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-col gap-1.5">

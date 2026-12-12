@@ -5,7 +5,6 @@ import CASINO_TROPHY_JACKPOT from "@/public/CASINO_TROPHY_JACKPOT.jpeg";
 import { RoyalDrawBrand } from "@/components/RoyalDrawBrand";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
-// login page left side div
 export function LoginShowcase() {
   return (
     <aside className="lg:col-span-6 lg:p-section flex flex-col justify-start lg:justify-between gap-2 sm:gap-2.5 lg:gap-gutter-lg lg:min-h-screen w-full max-w-xl lg:max-w-none mx-auto">
@@ -26,7 +25,6 @@ export function LoginShowcase() {
         </div>
       </header>
 
-      {/* Mobile Asset Pair (<640px) */}
       <div className="grid grid-cols-2 gap-2 sm:hidden">
         <div className="rounded-xl glass-tile border border-gold-border/60 p-1 hero-glow relative overflow-hidden">
           <CasinoAssetImage
@@ -48,7 +46,6 @@ export function LoginShowcase() {
         </div>
       </div>
 
-      {/* Tablet & Laptop 3D Casino Asset Collage (sm+) */}
       <section className="hidden sm:flex flex-col gap-2.5 lg:gap-gutter-lg max-w-xl lg:my-auto lg:py-gutter-sm w-full">
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 lg:gap-gutter-md items-stretch">
           <div className="sm:col-span-7 relative rounded-xl overflow-hidden border border-gold-border/70 hero-glow glass-tile p-1 lg:p-2.5">
@@ -80,7 +77,7 @@ export function LoginShowcase() {
                 variant="jackpot"
                 className="w-full h-20 lg:h-36 object-cover rounded-lg"
               />
-              {/* Tablet overlay caption */}
+
               <div className="lg:hidden absolute bottom-2 left-2 right-2 flex items-center justify-between gap-gutter-sm px-2 py-0.5 rounded-md glass-panel border border-gold-border/50">
                 <span className="font-label text-label-sm text-on-surface">
                   Pool
@@ -89,7 +86,7 @@ export function LoginShowcase() {
                   ₹148,500
                 </span>
               </div>
-              {/* Laptop bottom caption */}
+
               <div className="hidden lg:flex pt-2 px-1 items-center justify-between gap-gutter-xs">
                 <span className="font-label text-label-md text-on-surface-variant">
                   Active Pool
@@ -100,7 +97,6 @@ export function LoginShowcase() {
               </div>
             </div>
 
-            {/* Laptop Audit Integrity tile */}
             <div className="hidden lg:flex rounded-xl glass-tile border border-primary/40 p-gutter-md items-center justify-between gap-gutter-sm">
               <div className="flex flex-col">
                 <span className="font-label text-label-md text-on-surface-variant">
@@ -115,7 +111,6 @@ export function LoginShowcase() {
           </div>
         </div>
 
-        {/* Laptop Hero Copy Card */}
         <div className="hidden lg:flex rounded-xl glass-tile border border-outline-variant p-gutter-lg flex-col gap-gutter-xs">
           <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
             Draw operations, under control.
@@ -127,7 +122,6 @@ export function LoginShowcase() {
         </div>
       </section>
 
-      {/* Laptop Footer */}
       <footer className="hidden lg:flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-md border-t border-outline-variant/80">
         <span
           role="status"

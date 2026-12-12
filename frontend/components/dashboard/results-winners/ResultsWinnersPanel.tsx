@@ -177,7 +177,7 @@ export function ResultsWinnersPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Bar: Header + Manage Live Results CTA */}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-lg text-on-surface">
@@ -213,7 +213,6 @@ export function ResultsWinnersPanel({
         </div>
       )}
 
-      {/* Live Game Status Cards */}
       <section
         aria-label="Live game status cards"
         className="grid grid-cols-1 sm:grid-cols-2 xl:max-w-3xl gap-4"
@@ -279,7 +278,6 @@ export function ResultsWinnersPanel({
         })}
       </section>
 
-      {/* Declared Round History Table Card */}
       <section
         aria-label="Declared round history"
         className="rounded-2xl glass-panel border border-outline-variant/80 overflow-hidden"

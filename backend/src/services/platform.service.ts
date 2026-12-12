@@ -148,7 +148,7 @@ export function isWithinOperatingWindow(
   if (openMin < closeMin) {
     return currentMin >= openMin && currentMin < closeMin;
   }
-  // Overnight window (e.g., 18:00 -> 02:00)
+
   return currentMin >= openMin || currentMin < closeMin;
 }
 

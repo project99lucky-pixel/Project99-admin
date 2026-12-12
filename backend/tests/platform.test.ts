@@ -97,21 +97,19 @@ function createTestRepos(seedAdmins: AdminRecord[]) {
 }
 
 test("isWithinOperatingWindow handles standard and overnight ranges", () => {
-  // 10:30 UTC = 16:00 IST (within 09:00-23:00 IST)
+
   const afternoonUtc = new Date("2026-12-10T10:30:00Z");
   assert.equal(
     isWithinOperatingWindow(afternoonUtc, "09:00", "23:00", "Asia/Kolkata"),
     true,
   );
 
-  // 20:00 UTC = 01:30 IST (outside 09:00-23:00 IST)
   const nightUtc = new Date("2026-12-10T20:00:00Z");
   assert.equal(
     isWithinOperatingWindow(nightUtc, "09:00", "23:00", "Asia/Kolkata"),
     false,
   );
 
-  // Overnight window 22:00-04:00 IST -> 01:30 IST is OPEN
   assert.equal(
     isWithinOperatingWindow(nightUtc, "22:00", "04:00", "Asia/Kolkata"),
     true,

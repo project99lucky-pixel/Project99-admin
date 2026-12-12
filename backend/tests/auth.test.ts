@@ -356,7 +356,6 @@ test("Authentication HTTP integration flows", async (t) => {
     });
     assert.equal(resetRes.status, 200);
 
-    // Reusing the same token must fail
     const reuseRes = await fetch(`${baseUrl}/api/auth/reset-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: origin },
@@ -367,7 +366,6 @@ test("Authentication HTTP integration flows", async (t) => {
     });
     assert.equal(reuseRes.status, 400);
 
-    // New password works and keeps keepActive=false short 2h window
     const loginNewRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: origin },

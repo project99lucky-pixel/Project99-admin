@@ -433,7 +433,6 @@ test("Result Control API enforces super admin role, 60s countdown unlock, fallba
         "highest_profit",
       );
 
-      // Declare #1 as winner (12000 * 9 = 108000 payout, +12000 house profit)
       const declareRes = await fetch(
         `${baseUrl}/api/result-control/declare`,
         {
@@ -461,7 +460,6 @@ test("Result Control API enforces super admin role, 60s countdown unlock, fallba
       assert.equal(declareBody.data.history[0]?.payoutInr, 108000);
       assert.equal(declareBody.data.history[0]?.netHouseProfitInr, 12000);
 
-      // Second declaration must fail with 409
       const dupRes = await fetch(`${baseUrl}/api/result-control/declare`, {
         method: "POST",
         headers: {

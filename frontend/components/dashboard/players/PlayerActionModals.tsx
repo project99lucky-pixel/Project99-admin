@@ -24,10 +24,6 @@ function generateStrongPassword(): string {
   return Array.from(arr, (val) => chars[val % chars.length]!).join("");
 }
 
-/* -------------------------------------------------------------------------- */
-/* Create Player Modal                                                        */
-/* -------------------------------------------------------------------------- */
-
 interface CreatePlayerModalProps {
   open: boolean;
   actor: AdminProfile;
@@ -318,10 +314,6 @@ export function CreatePlayerModal({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Credit Player Wallet Modal                                                 */
-/* -------------------------------------------------------------------------- */
-
 interface CreditPlayerModalProps {
   playerTarget: ManagedPlayer | null;
   actor: AdminProfile;
@@ -484,10 +476,6 @@ export function CreditPlayerModal({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Reset Player Password Modal                                                */
-/* -------------------------------------------------------------------------- */
 
 interface ResetPlayerPasswordModalProps {
   playerTarget: ManagedPlayer | null;

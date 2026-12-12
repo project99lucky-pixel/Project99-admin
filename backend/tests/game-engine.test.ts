@@ -262,7 +262,6 @@ test("Game Engine & Schedule API enforces Super Admin RBAC, updates live rules, 
       assert.equal(listBody.data.games.length, 1);
       assert.equal(listBody.data.games[0]?.currentRoundCode, "LD-20261212-13");
 
-      // Invalid bet range (min > max) fails with 400
       const badRules = await fetch(
         `${baseUrl}/api/game-engine/games/lucky-dice/rules`,
         {
@@ -280,7 +279,6 @@ test("Game Engine & Schedule API enforces Super Admin RBAC, updates live rules, 
       );
       assert.equal(badRules.status, 400);
 
-      // Valid rules update
       const okRules = await fetch(
         `${baseUrl}/api/game-engine/games/lucky-dice/rules`,
         {
@@ -303,7 +301,6 @@ test("Game Engine & Schedule API enforces Super Admin RBAC, updates live rules, 
       assert.equal(okRulesBody.data.games[0]?.payoutMultiplier, 10);
       assert.equal(okRulesBody.data.games[0]?.maxBetInr, 2000);
 
-      // Pause & resume game
       const pauseRes = await fetch(
         `${baseUrl}/api/game-engine/games/lucky-dice/status`,
         {
@@ -321,7 +318,6 @@ test("Game Engine & Schedule API enforces Super Admin RBAC, updates live rules, 
       };
       assert.equal(pauseBody.data.games[0]?.isPaused, true);
 
-      // Deploy new game (Game 3)
       const createRes = await fetch(`${baseUrl}/api/game-engine/games`, {
         method: "POST",
         headers: {

@@ -92,7 +92,6 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
     setLoading(false);
   }, []);
 
-  // Debounce search input cleanly
   useEffect(() => {
     const debounce = window.setTimeout(() => {
       setAppliedQuery(searchInput);
@@ -142,7 +141,7 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Bar */}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-lg text-on-surface">
@@ -165,7 +164,6 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
         </button>
       </div>
 
-      {/* 4 Summary KPI Cards */}
       <section
         aria-label="Ledger calculated totals"
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
@@ -225,7 +223,6 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
         </div>
       )}
 
-      {/* Transaction Ledger Card */}
       <section
         aria-label="Transaction ledger"
         className="rounded-2xl glass-panel border border-outline-variant/80 overflow-hidden"
@@ -327,7 +324,6 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
         )}
       </section>
 
-      {/* Immutable Audit Trail Card */}
       <section
         aria-label="Immutable audit trail"
         className="rounded-2xl glass-panel border border-outline-variant/80 overflow-hidden"
