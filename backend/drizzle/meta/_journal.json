@@ -78,6 +78,13 @@
       "when": 1797072242910,
       "tag": "0010_motionless_hitman",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797073471513,
+      "tag": "0011_vengeful_mauler",
+      "breakpoints": true
     }
   ]
 }

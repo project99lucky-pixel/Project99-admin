@@ -325,7 +325,12 @@ async function seedDemoCommandCenter() {
       maxNumber: gameSeed.maxNumber,
       payoutMultiplier: gameSeed.payoutMultiplier,
       roundDurationSeconds: gameSeed.roundDurationSeconds,
+      countdownWindowSeconds: gameSeed.id === "lucky-36" ? 120 : 60,
+      minBetInr: 10,
+      maxBetInr: 1000,
+      lotsPerRound: 1,
       fallbackStrategy: gameSeed.fallbackStrategy,
+      isPaused: false,
       isActive: true,
     });
 

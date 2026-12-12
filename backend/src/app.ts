@@ -10,6 +10,7 @@ import { createAdminsRouter } from "./routes/admins.routes.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
 import { createCommandCenterRouter } from "./routes/command-center.routes.js";
 import { createCouponsRouter } from "./routes/coupons.routes.js";
+import { createGameEngineRouter } from "./routes/game-engine.routes.js";
 import { createLedgerRouter } from "./routes/ledger.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
 import { createPlayersRouter } from "./routes/players.routes.js";
@@ -30,6 +31,10 @@ import {
   createCouponsService,
   type CouponsService,
 } from "./services/coupons.service.js";
+import {
+  createGameEngineService,
+  type GameEngineService,
+} from "./services/game-engine.service.js";
 import {
   createLedgerService,
   type LedgerService,
@@ -64,6 +69,7 @@ export function createApp(
   playersService: PlayersService = createPlayersService(),
   couponsService: CouponsService = createCouponsService(),
   ledgerService: LedgerService = createLedgerService(),
+  gameEngineService: GameEngineService = createGameEngineService(),
   enableLiveAuditHooks = false,
 ) {
   const app = express();
@@ -139,6 +145,10 @@ export function createApp(
   app.use("/api/players", createPlayersRouter(playersService, authService));
   app.use("/api/coupons", createCouponsRouter(couponsService, authService));
   app.use("/api/ledger", createLedgerRouter(ledgerService, authService));
+  app.use(
+    "/api/game-engine",
+    createGameEngineRouter(gameEngineService, authService),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);
@@ -147,6 +157,7 @@ export function createApp(
 }
 
 export default createApp(
+  undefined,
   undefined,
   undefined,
   undefined,

@@ -513,3 +513,24 @@ export interface LedgerAndAuditSnapshot {
   transactions: LedgerTransaction[];
   auditLogs: AuditLogEntryItem[];
 }
+
+export interface GameEngineItem {
+  id: string;
+  name: string;
+  slug: string;
+  minNumber: number;
+  maxNumber: number;
+  payoutMultiplier: number;
+  roundDurationSeconds: number;
+  countdownWindowSeconds: number;
+  minBetInr: number;
+  maxBetInr: number;
+  lotsPerRound: number;
+  isPaused: boolean;
+  isActive: boolean;
+  currentRoundCode: string | null;
+}
+
+export interface GameEngineSnapshot {
+  games: GameEngineItem[];
+}

@@ -5,6 +5,7 @@ import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { AdminManagementPanel } from "@/components/dashboard/admins/AdminManagementPanel";
 import { LiveCommandCenter } from "@/components/dashboard/command-center/LiveCommandCenter";
 import { CouponsHubPanel } from "@/components/dashboard/coupons/CouponsHubPanel";
+import { GameEnginePanel } from "@/components/dashboard/game-engine/GameEnginePanel";
 import { LedgerAuditPanel } from "@/components/dashboard/ledger/LedgerAuditPanel";
 import { PlayerManagementPanel } from "@/components/dashboard/players/PlayerManagementPanel";
 import { ResultControlPanel } from "@/components/dashboard/result-control/ResultControlPanel";
@@ -156,6 +157,16 @@ export function DashboardShell({
               <CouponsHubPanel admin={admin} />
             ) : activeSection === "ledger-audit" ? (
               <LedgerAuditPanel admin={admin} />
+            ) : activeSection === "game-engine" ? (
+              <GameEnginePanel
+                admin={admin}
+                platform={platform}
+                onPlatformUpdated={(next) => {
+                  setPlatform(next);
+                  setPlatformError(null);
+                }}
+                onOpenResultControl={handleOpenResultControl}
+              />
             ) : (
               <>
                 {/* Top Row: Featured Section Vault + 2x2 KPI Slots */}

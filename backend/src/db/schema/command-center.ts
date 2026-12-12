@@ -21,9 +21,16 @@ export const games = pgTable("games", {
   roundDurationSeconds: integer("round_duration_seconds")
     .notNull()
     .default(900),
+  countdownWindowSeconds: integer("countdown_window_seconds")
+    .notNull()
+    .default(60),
+  minBetInr: integer("min_bet_inr").notNull().default(10),
+  maxBetInr: integer("max_bet_inr").notNull().default(1000),
+  lotsPerRound: integer("lots_per_round").notNull().default(1),
   fallbackStrategy: varchar("fallback_strategy", { length: 64 })
     .notNull()
     .default("random_profitable"),
+  isPaused: boolean("is_paused").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
