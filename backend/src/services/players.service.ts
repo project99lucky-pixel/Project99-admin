@@ -3,6 +3,7 @@ import { db } from "../db/index.js";
 import {
   admins,
   players,
+  playerSessions,
   type AdminRecord,
   type PlayerRecord,
 } from "../db/schema/index.js";
@@ -221,16 +222,22 @@ export const drizzlePlayersRepository: PlayersRepository = {
     });
   },
 
+  /** Also signs the player out everywhere: whoever knew the old password has to sign in again. */
   async updatePasswordHash(playerId, passwordHash, now) {
-    const [updated] = await db
-      .update(players)
-      .set({
-        passwordHash,
-        updatedAt: now,
-      })
-      .where(eq(players.id, playerId))
-      .returning();
-    return updated ?? null;
+    return db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(players)
+        .set({
+          passwordHash,
+          updatedAt: now,
+        })
+        .where(eq(players.id, playerId))
+        .returning();
+      await tx
+        .delete(playerSessions)
+        .where(eq(playerSessions.playerId, playerId));
+      return updated ?? null;
+    });
   },
 
   async updateStatus(playerId, isActive, now) {

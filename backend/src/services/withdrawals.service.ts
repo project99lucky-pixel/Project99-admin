@@ -261,7 +261,14 @@ function toQueueItemDTO(row: {
 
 export function createWithdrawalsService(
   repo: WithdrawalsRepository = drizzleWithdrawalsRepository,
+  demoMode: boolean = env.demoMode,
 ) {
+  /** Demo credits have no cash value, and demo results are picked by the admin: nothing may be paid out. */
+  const demoRefusal = {
+    ok: false as const,
+    status: 409 as const,
+    message: "Withdrawals are off in demo mode: demo credits have no cash value.",
+  };
   async function buildSnapshot(
     statusFilter: WithdrawalStatusFilter = "ALL",
   ): Promise<WithdrawalsSnapshotDTO> {
@@ -325,6 +332,7 @@ export function createWithdrawalsService(
         }
       | { ok: false; status: 400 | 404 | 409; message: string }
     > {
+      if (demoMode) return demoRefusal;
       const existing = await repo.findWithPlayerById(withdrawalId);
       if (!existing) {
         return {
@@ -434,6 +442,7 @@ export function createWithdrawalsService(
       | { ok: true; data: WithdrawalsSnapshotDTO }
       | { ok: false; status: 400 | 404 | 409 | 429; message: string }
     > {
+      if (demoMode) return demoRefusal;
       const existing = await repo.findWithPlayerById(withdrawalId);
       if (!existing) {
         return {

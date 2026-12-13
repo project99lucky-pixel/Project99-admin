@@ -14,14 +14,15 @@ import {
   createResultControlService,
   type ResultControlService,
 } from "./result-control.service.js";
+import { resultAt } from "../utils/game-rules.js";
 
 /**
  * Keeps every active game's rounds running without anyone watching the admin panel:
- *   - a round whose countdown has reached 00:00 without a declaration is finalized by the game's
- *     Auto-Fallback strategy (the same code the Result Control screen runs), and
- *   - once a game's latest round is finalized, the next round opens straight away (PRD: "next round
- *     starts immediately after result announcement"), but only while the platform is OPEN (inside
- *     operating hours, not paused) and the game itself is not paused.
+ *   - when a round's result is due it is announced and its bets are paid (the same code the Result
+ *     Control screen runs), and
+ *   - when that round's full time is up (the app shows the result until then) the next round opens,
+ *     but only while the platform is OPEN (inside operating hours, not paused) and the game itself
+ *     is not paused.
  *
  * `server.ts` runs `tick()` on an interval; the public API also calls it before answering, so the app
  * never sees a stale round even if the interval is late.
@@ -113,22 +114,28 @@ export function createRoundEngine(
     for (const game of gameRows) {
       let latest = await repo.findLatestRound(game.id);
 
-      // countdown over and nobody declared: Result Control's own Auto-Fallback finalizes it
-      if (latest && latest.status !== "FINALIZED" && latest.closesAt.getTime() <= now.getTime()) {
+      // result due: Result Control announces it and pays the bets
+      if (latest && latest.status !== "FINALIZED" && resultAt(game, latest).getTime() <= now.getTime()) {
         await resultControl.getState(game.id, now);
         latest = await repo.findLatestRound(game.id);
       }
 
-      const needsRound = !latest || latest.status === "FINALIZED";
+      const needsRound =
+        !latest ||
+        (latest.status === "FINALIZED" &&
+          latest.closesAt.getTime() <= now.getTime());
       if (!needsRound || !status.isOpen || game.isPaused) continue;
 
+      // back to back with the last round, so the engine's interval never eats into betting time
+      const gapMs = latest ? now.getTime() - latest.closesAt.getTime() : Infinity;
+      const opensAt = latest && gapMs < 10_000 ? latest.closesAt : now;
       const roundNumber = (latest?.roundNumber ?? 0) + 1;
       await repo.insertRound({
         gameId: game.id,
         roundNumber,
         roundCode: `${roundPrefix(game.name)}-${dateStamp(now, status.timezone)}-${String(roundNumber).padStart(2, "0")}`,
-        opensAt: now,
-        closesAt: new Date(now.getTime() + game.roundDurationSeconds * 1000),
+        opensAt,
+        closesAt: new Date(opensAt.getTime() + game.roundDurationSeconds * 1000),
       });
     }
   }

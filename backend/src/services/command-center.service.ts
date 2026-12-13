@@ -10,6 +10,7 @@ import {
   type GameRecord,
   type RoundNumberStakeRecord,
 } from "../db/schema/index.js";
+import { multiplierFor, round2 } from "../utils/game-rules.js";
 
 export type RiskLevel = "safe" | "moderate" | "high";
 
@@ -197,16 +198,23 @@ export interface ComputedRoundExposure {
 }
 
 export function computeRoundExposure(
-  game: Pick<GameSummaryDTO, "minNumber" | "maxNumber" | "payoutMultiplier">,
+  game: Pick<GameSummaryDTO, "minNumber" | "maxNumber" | "payoutMultiplier"> & {
+    zeroPayoutMultiplier?: number | null;
+  },
   stakeRows: RoundNumberStakeRecord[],
+  /** the round's exact totals; without them they are added up from the per-number stakes */
+  totals: { poolInr: number; bets: number } | null = null,
 ): ComputedRoundExposure {
   const stakesByNumber = new Map<number, RoundNumberStakeRecord>();
   for (const row of stakeRows) {
     stakesByNumber.set(row.numberValue, row);
   }
 
-  const totalPoolInr = stakeRows.reduce((sum, r) => sum + r.totalStakeInr, 0);
-  const totalBets = stakeRows.reduce((sum, r) => sum + r.betCount, 0);
+  const totalPoolInr =
+    totals?.poolInr ??
+    round2(stakeRows.reduce((sum, r) => sum + r.totalStakeInr, 0));
+  const totalBets =
+    totals?.bets ?? stakeRows.reduce((sum, r) => sum + r.betCount, 0);
   const activeSlots = stakeRows.filter((r) => r.totalStakeInr > 0).length;
   const totalSlots = Math.max(1, game.maxNumber - game.minNumber + 1);
 
@@ -217,8 +225,10 @@ export function computeRoundExposure(
       const row = stakesByNumber.get(num);
       const totalStakeInr = row?.totalStakeInr ?? 0;
       const betCount = row?.betCount ?? 0;
-      const potentialPayoutInr = totalStakeInr * game.payoutMultiplier;
-      const houseNetInr = totalPoolInr - potentialPayoutInr;
+      const potentialPayoutInr = round2(
+        totalStakeInr * multiplierFor(game, num),
+      );
+      const houseNetInr = round2(totalPoolInr - potentialPayoutInr);
 
       let riskLevel: RiskLevel;
       if (houseNetInr < 0) {
@@ -346,7 +356,10 @@ export function createCommandCenterService(
         safeCount,
         topSafe,
         topPeak,
-      } = computeRoundExposure(selectedGame, stakeRows);
+      } = computeRoundExposure(
+        gameRows.find((g) => g.id === selectedGame.id) ?? selectedGame,
+        stakeRows,
+      );
 
       const safeSorted = [...numberExposure].sort(
         (a, b) => b.houseNetInr - a.houseNetInr,

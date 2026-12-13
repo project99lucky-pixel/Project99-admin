@@ -1,6 +1,6 @@
 import {
   index,
-  integer,
+  numeric,
   pgTable,
   text,
   timestamp,
@@ -21,7 +21,7 @@ export const ledgerTransactions = pgTable(
     category: varchar("category", { length: 64 }).notNull(),
     counterparty: varchar("counterparty", { length: 180 }).notNull(),
     direction: varchar("direction", { length: 8 }).notNull(), // "IN" | "OUT"
-    amountInr: integer("amount_inr").notNull(),
+    amountInr: numeric("amount_inr", { precision: 16, scale: 2, mode: "number" }).notNull(),
     occurredAt: timestamp("occurred_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

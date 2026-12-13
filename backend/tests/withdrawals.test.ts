@@ -290,7 +290,7 @@ test("Withdrawals API enforces Super Admin RBAC, approval, secret code verificat
     createCommandCenterService(),
     createResultControlService(),
     createResultsWinnersService(),
-    createWithdrawalsService(wdRepo),
+    createWithdrawalsService(wdRepo, false),
   );
 
   const server = app.listen(0);

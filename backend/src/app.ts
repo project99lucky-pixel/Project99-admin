@@ -14,6 +14,7 @@ import { createGameEngineRouter } from "./routes/game-engine.routes.js";
 import { createLedgerRouter } from "./routes/ledger.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
 import { createPlayersRouter } from "./routes/players.routes.js";
+import { createPlayerAppRouter } from "./routes/player-app.routes.js";
 import { createPublicRouter } from "./routes/public.routes.js";
 import { createResultControlRouter } from "./routes/result-control.routes.js";
 import { createResultsWinnersRouter } from "./routes/results-winners.routes.js";
@@ -84,9 +85,10 @@ export function createApp(
     app.set("trust proxy", env.trustProxy);
   }
 
-  // The player app's read-only endpoints. Mounted before the admin CORS policy below, as they have
+  // The player app's endpoints. Mounted before the admin CORS policy below, as they have
   // their own (any origin, no cookies).
   app.use("/api/public", createPublicRouter(publicGamesService));
+  app.use("/api/player", createPlayerAppRouter());
 
   app.use(
     cors({

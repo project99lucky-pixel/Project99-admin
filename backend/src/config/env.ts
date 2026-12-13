@@ -24,6 +24,10 @@ const envSchema = z.object({
     .transform((value) => value === "true")
     .optional(),
   AUTH_COOKIE_DOMAIN: z.string().trim().min(1).optional(),
+  DEMO_MODE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   TRUST_PROXY: z.string().trim().optional(),
 });
 
@@ -62,6 +66,11 @@ export const env = {
   sessionShortMs: raw.SESSION_SHORT_HOURS * 60 * 60 * 1000,
   sessionLongMs: raw.SESSION_LONG_HOURS * 60 * 60 * 1000,
   resetTokenTtlMs: raw.RESET_TOKEN_TTL_MINUTES * 60 * 1000,
+  /**
+   * Play credits only. The admin may pick winning numbers, players are told so in the app, and
+   * withdrawals are switched off. When false, every result is a uniform random draw.
+   */
+  demoMode: raw.DEMO_MODE,
   trustProxy:
     raw.TRUST_PROXY === "true" || raw.TRUST_PROXY === "1"
       ? 1

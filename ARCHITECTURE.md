@@ -93,9 +93,10 @@ Neon PostgreSQL (Drizzle ORM)
 
 ### 4.3 Result Control & House Protection (`/api/result-control/*`, Super Admin Only)
 - `GET /api/result-control?gameId=...` computes real-time exposure, phase (`BETTING_OPEN_LOCKED`, `FINAL_COUNTDOWN`, `FINALIZED`), server-synced countdown seconds, and `Recent Round Results History`. If an active round reaches `00:00` (`closesAt <= now`), `result-control.service.ts` automatically executes `finalizeRoundAutoFallback` using the game's configured `fallback_strategy` (`random_profitable`, `highest_profit`, or `lowest_payout`).
-- `POST /api/result-control/simulate-countdown` sets `closesAt = now + 30s` on an active round so manual declaration can be tested inside the 1-minute countdown unlock window.
+- `DEMO_MODE` (`.env`) decides how numbers are chosen. `true`: play credits only; the admin may pick the number, the player app says so, and withdrawals are refused. `false` (default): picks are refused and every result is a uniform random draw (`crypto.randomInt`).
 - `PATCH /api/result-control/fallback-strategy` persists the fallback strategy on `games`.
-- `POST /api/result-control/declare` enforces the final 1-minute countdown window (`0 < secondsRemaining <= 60`), computes pool/payout/house-net totals, atomically marks `draw_rounds.status = "FINALIZED"` with `declarationMode = "Manual Override"`, and appends an audit/ledger entry.
+- `POST /api/result-control/pick` `{ gameId, roundId, winningNumber | null }` sets, changes or clears the pick until the result is announced (`bettingClosesAt + games.result_delay_seconds`). The round engine then finalizes the round and, in one transaction, pays every winning bet, records winners and writes the ledger. The next round opens at `closesAt`.
+- Player app: `POST /api/player/login`, `GET /api/player/me`, `POST /api/player/bets`, `POST /api/player/logout` (Bearer token). `npm run db:setup-demo` sets the demo timings and creates the demo player.
 
 ### 4.4 Results & Winners (`/api/results-winners/*`)
 - `GET /api/results-winners?gameId=...` returns live/latest status cards for all active games (`Lucky Dice`, `Lucky 36`, etc.) and declared round history (`All Games` or filtered by `gameId`), counting winners from `round_winners` (falling back to winning slot `round_number_stakes.bet_count`).

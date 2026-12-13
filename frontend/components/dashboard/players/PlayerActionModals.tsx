@@ -17,8 +17,28 @@ import type {
 } from "@/lib/types";
 import { formatINR } from "@/lib/utils";
 
+/** "U48203175": what the app's login screen shows as an example, and easy to type on a phone. */
+function generateUserId(): string {
+  const arr = new Uint32Array(1);
+  window.crypto.getRandomValues(arr);
+  return `U${10_000_000 + (arr[0]! % 90_000_000)}`;
+}
+
+/** Closes a dialog on Esc. Kept apart from the dialogs' own effects, which empty the form when it opens. */
+function useEscape(active: boolean, onEscape: () => void) {
+  useEffect(() => {
+    if (!active) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onEscape();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [active, onEscape]);
+}
+
+/** Letters and digits that can't be mistaken for each other: players type this on a phone. */
 function generateStrongPassword(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#";
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
   const arr = new Uint32Array(10);
   window.crypto.getRandomValues(arr);
   return Array.from(arr, (val) => chars[val % chars.length]!).join("");
@@ -64,22 +84,17 @@ export function CreatePlayerModal({
   useEffect(() => {
     if (!open) return;
     const t = window.setTimeout(() => {
-      setPlayerCode("");
+      // ready to hand out as they are; both can be typed over
+      setPlayerCode(generateUserId());
+      setPassword(generateStrongPassword());
+      setShowPassword(true);
       setName("");
-      setPassword("");
-      setAssignedAdminId(defaultAdminId);
+      setAssignedAdminId(""); // = the default admin
       setInitialDeposit("1000");
-      setShowPassword(false);
     }, 0);
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, defaultAdminId, onClose]);
+    return () => window.clearTimeout(t);
+  }, [open]);
+  useEscape(open, onClose);
 
   if (!open) return null;
 
@@ -104,10 +119,10 @@ export function CreatePlayerModal({
             </span>
             <div>
               <h3 className="font-title text-title-md text-on-surface">
-                Create Player Profile
+                Create Player ID
               </h3>
               <p className="font-body text-label-sm text-on-surface-variant">
-                Assign player account, credentials, and starting deposit.
+                The player signs in to the app with this User ID and password.
               </p>
             </div>
           </div>
@@ -140,12 +155,22 @@ export function CreatePlayerModal({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="new-player-userid"
-                className="font-body text-label-md text-on-surface-variant"
-              >
-                User ID
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="new-player-userid"
+                  className="font-body text-label-md text-on-surface-variant"
+                >
+                  User ID
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setPlayerCode(generateUserId())}
+                  className="inline-flex items-center gap-1 font-mono text-[11px] text-amber-700 dark:text-accent hover:underline cursor-pointer"
+                >
+                  <RefreshCw className="size-3" aria-hidden="true" />
+                  <span>New ID</span>
+                </button>
+              </div>
               <input
                 id="new-player-userid"
                 type="text"
@@ -155,7 +180,8 @@ export function CreatePlayerModal({
                 pattern="[A-Za-z0-9_-]+"
                 value={playerCode}
                 onChange={(e) => setPlayerCode(e.target.value)}
-                placeholder="e.g. L99-USR-8809"
+                title="Letters, numbers, - and _ only"
+                placeholder="e.g. U48203175"
                 className="w-full rounded-xl border border-outline-variant bg-surface-container px-3.5 py-2.5 font-mono text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-accent/55"
               />
             </div>
@@ -169,6 +195,7 @@ export function CreatePlayerModal({
               </label>
               <input
                 id="new-player-name"
+                autoFocus
                 type="text"
                 required
                 minLength={2}
@@ -257,14 +284,14 @@ export function CreatePlayerModal({
                 htmlFor="new-player-deposit"
                 className="font-body text-label-md text-on-surface-variant"
               >
-                Initial Deposit (₹)
+                Starting Balance (₹)
               </label>
               <input
                 id="new-player-deposit"
                 type="number"
                 min={0}
                 max={10000000}
-                step={100}
+                step={1}
                 required
                 value={initialDeposit}
                 onChange={(e) => setInitialDeposit(e.target.value)}
@@ -338,15 +365,9 @@ export function CreditPlayerModal({
   useEffect(() => {
     if (!playerTarget) return;
     const t = window.setTimeout(() => setAmount("1000"), 0);
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [playerTarget, onClose]);
+    return () => window.clearTimeout(t);
+  }, [playerTarget]);
+  useEscape(playerTarget !== null, onClose);
 
   if (!playerTarget) return null;
 
@@ -503,15 +524,9 @@ export function ResetPlayerPasswordModal({
       setConfirmPassword("");
       setShowPassword(false);
     }, 0);
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [playerTarget, onClose]);
+    return () => window.clearTimeout(t);
+  }, [playerTarget]);
+  useEscape(playerTarget !== null, onClose);
 
   if (!playerTarget) return null;
 

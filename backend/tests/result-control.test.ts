@@ -24,7 +24,7 @@ import {
 } from "../src/services/result-control.service.js";
 import { hashPassword } from "../src/utils/crypto.js";
 
-test("Result Control API enforces super admin role, 60s countdown unlock, fallback strategy, and declaration", async (t) => {
+test("Result Control API enforces super admin role, fallback strategy, and the demo-only number pick", async (t) => {
   const passwordPlain = "StrongPass#2026!";
   const passwordHash = await hashPassword(passwordPlain);
   const now = new Date();
@@ -260,12 +260,13 @@ test("Result Control API enforces super admin role, 60s countdown unlock, fallba
     async listRoundStakes(roundId) {
       return stakesByRound.get(roundId) ?? [];
     },
-    async updateRoundClosesAt(roundId, closesAt) {
+    async setPlannedNumber(roundId, plannedNumber, adminId) {
       const round = roundList.find(
         (r) => r.id === roundId && r.status !== "FINALIZED",
       );
       if (!round) return null;
-      round.closesAt = closesAt;
+      round.plannedNumber = plannedNumber;
+      round.plannedByAdminId = plannedNumber === null ? null : adminId;
       return round;
     },
     async finalizeRound(input) {
@@ -304,7 +305,7 @@ test("Result Control API enforces super admin role, 60s countdown unlock, fallba
     authService,
     createPlatformService(),
     createCommandCenterService(),
-    createResultControlService(resultControlRepo),
+    createResultControlService(resultControlRepo, true),
   );
 
   const server = app.listen(0);
@@ -347,132 +348,82 @@ test("Result Control API enforces super admin role, 60s countdown unlock, fallba
 
   const superCookie = await loginAs("SA-0001", "super");
 
-  await t.test(
-    "Loads active round in locked state (>60s) and rejects premature declaration",
-    async () => {
-      const res = await fetch(
-        `${baseUrl}/api/result-control?gameId=lucky-dice`,
-        {
-          headers: { Cookie: superCookie },
-        },
-      );
-      assert.equal(res.status, 200);
-      const body = (await res.json()) as {
-        data: ResultControlSnapshotDTO;
-      };
-      assert.equal(body.data.selectedGame?.id, "lucky-dice");
-      assert.equal(body.data.round?.phase, "BETTING_OPEN_LOCKED");
-      assert.equal(body.data.round?.canDeclare, false);
-      assert.equal(body.data.summary.totalPoolInr, 120000);
-      assert.equal(body.data.history.length, 1);
+  async function pick(body: Record<string, unknown>, at: string = baseUrl) {
+    return fetch(`${at}/api/result-control/pick`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: superCookie },
+      body: JSON.stringify(body),
+    });
+  }
+  const diceRound = { gameId: "lucky-dice", roundId: liveDiceRoundId };
 
-      const declareRes = await fetch(
-        `${baseUrl}/api/result-control/declare`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Cookie: superCookie,
-          },
-          body: JSON.stringify({
-            gameId: "lucky-dice",
-            roundId: liveDiceRoundId,
-            winningNumber: 1,
-          }),
-        },
-      );
-      assert.equal(declareRes.status, 400);
-    },
-  );
+  await t.test("Shows bet amounts per number while betting is open", async () => {
+    const res = await fetch(`${baseUrl}/api/result-control?gameId=lucky-dice`, {
+      headers: { Cookie: superCookie },
+    });
+    assert.equal(res.status, 200);
+    const { data } = (await res.json()) as { data: ResultControlSnapshotDTO };
+    assert.equal(data.round?.phase, "BETTING_OPEN");
+    assert.equal(data.round?.canPick, true);
+    assert.equal(data.summary.totalPoolInr, 120000);
+    assert.equal(data.numberExposure[4]?.totalStakeInr, 68000);
+  });
 
-  await t.test(
-    "Simulating countdown unlocks declaration, updates fallback strategy, and declares winner",
-    async () => {
-      const simRes = await fetch(
-        `${baseUrl}/api/result-control/simulate-countdown`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Cookie: superCookie,
-          },
-          body: JSON.stringify({
-            gameId: "lucky-dice",
-            roundId: liveDiceRoundId,
-            seconds: 30,
-          }),
-        },
-      );
-      assert.equal(simRes.status, 200);
-      const simBody = (await simRes.json()) as {
-        data: ResultControlSnapshotDTO;
-      };
-      assert.equal(simBody.data.round?.phase, "FINAL_COUNTDOWN");
-      assert.equal(simBody.data.round?.canDeclare, true);
+  await t.test("A pick can be set, changed and cleared, and rejects numbers outside the game", async () => {
+    assert.equal((await pick({ ...diceRound, winningNumber: 10 })).status, 400);
+    assert.equal((await pick({ ...diceRound, winningNumber: 4 })).status, 200);
+    const changed = await pick({ ...diceRound, winningNumber: 1 });
+    const { data } = (await changed.json()) as { data: ResultControlSnapshotDTO };
+    assert.equal(data.round?.plannedNumber, 1);
+    assert.equal(data.round?.winningNumber, null, "not announced yet");
+    const cleared = await pick({ ...diceRound, winningNumber: null });
+    const after = (await cleared.json()) as { data: ResultControlSnapshotDTO };
+    assert.equal(after.data.round?.plannedNumber, null);
+  });
 
-      const stratRes = await fetch(
-        `${baseUrl}/api/result-control/fallback-strategy`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Cookie: superCookie,
-          },
-          body: JSON.stringify({
-            gameId: "lucky-dice",
-            strategy: "highest_profit",
-          }),
-        },
-      );
-      assert.equal(stratRes.status, 200);
-      const stratBody = (await stratRes.json()) as {
-        data: ResultControlSnapshotDTO;
-      };
-      assert.equal(
-        stratBody.data.selectedGame?.fallbackStrategy,
-        "highest_profit",
-      );
+  await t.test("The pick wins when the result is due, and can't be changed afterwards", async () => {
+    assert.equal((await pick({ ...diceRound, winningNumber: 1 })).status, 200);
+    const round = roundList.find((r) => r.id === liveDiceRoundId);
+    assert.ok(round);
+    round.closesAt = new Date(Date.now() - 1000);
 
-      const declareRes = await fetch(
-        `${baseUrl}/api/result-control/declare`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Cookie: superCookie,
-          },
-          body: JSON.stringify({
-            gameId: "lucky-dice",
-            roundId: liveDiceRoundId,
-            winningNumber: 1,
-          }),
-        },
-      );
-      assert.equal(declareRes.status, 200);
-      const declareBody = (await declareRes.json()) as {
-        data: ResultControlSnapshotDTO;
-      };
-      assert.equal(declareBody.data.round?.phase, "FINALIZED");
-      assert.equal(declareBody.data.round?.winningNumber, 1);
-      assert.equal(declareBody.data.round?.declarationMode, "Manual Override");
-      assert.equal(declareBody.data.history.length, 2);
-      assert.equal(declareBody.data.history[0]?.roundCode, "LD-20261211-12");
-      assert.equal(declareBody.data.history[0]?.payoutInr, 108000);
-      assert.equal(declareBody.data.history[0]?.netHouseProfitInr, 12000);
+    const late = await pick({ ...diceRound, winningNumber: 2 });
+    assert.equal(late.status, 409);
 
-      const dupRes = await fetch(`${baseUrl}/api/result-control/declare`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Cookie: superCookie,
-        },
-        body: JSON.stringify({
-          gameId: "lucky-dice",
-          roundId: liveDiceRoundId,
-          winningNumber: 2,
-        }),
-      });
-      assert.equal(dupRes.status, 409);
-    },
-  );
+    const res = await fetch(`${baseUrl}/api/result-control?gameId=lucky-dice`, {
+      headers: { Cookie: superCookie },
+    });
+    const { data } = (await res.json()) as { data: ResultControlSnapshotDTO };
+    assert.equal(data.round?.phase, "FINALIZED");
+    assert.equal(data.round?.winningNumber, 1);
+    assert.equal(data.round?.declarationMode, "Manual Override");
+    assert.equal(data.history[0]?.payoutInr, 108000);
+    assert.equal(data.history[0]?.netHouseProfitInr, 12000);
+  });
+
+  await t.test("Outside demo mode picks are refused, and a stored pick is ignored by the random draw", async () => {
+    const real = createResultControlService(resultControlRepo, false);
+    const refused = await real.pickNumber({
+      gameId: "lucky-36",
+      roundId: live36RoundId,
+      winningNumber: 7,
+      adminId: superAdmin.id,
+    });
+    assert.equal(refused.ok, false);
+
+    const round = roundList.find((r) => r.id === live36RoundId);
+    assert.ok(round);
+    const seen = new Set<number>();
+    for (let i = 0; i < 40; i++) {
+      round.status = "LIVE";
+      round.plannedNumber = 7;
+      round.closesAt = new Date(Date.now() - 1000);
+      const state = await real.getState("lucky-36");
+      assert.ok(state.ok);
+      assert.equal(state.data.round?.declarationMode, "Auto · Random Draw");
+      assert.equal(state.data.round?.plannedNumber, null);
+      seen.add(state.data.round?.winningNumber as number);
+    }
+    assert.ok(seen.size > 5, "numbers vary");
+  });
 });

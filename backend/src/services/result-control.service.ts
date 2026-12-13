@@ -1,9 +1,15 @@
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import crypto from "node:crypto";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import {
   drawRounds,
   games,
+  ledgerTransactions,
+  playerBets,
+  players,
   roundNumberStakes,
+  roundWinners,
   type DrawRoundRecord,
   type GameRecord,
   type RoundNumberStakeRecord,
@@ -13,11 +19,23 @@ import {
   computeRoundExposure,
   type NumberExposureDTO,
 } from "./command-center.service.js";
+import {
+  bettingClosesAt,
+  betReturn,
+  resultAt,
+  round2,
+} from "../utils/game-rules.js";
 
-export const RESULT_DECLARATION_UNLOCK_SECONDS = 60;
+/** A pick must arrive this long before the result is announced, so it is never accepted and then missed. */
+const PICK_CUTOFF_MS = 1000;
+
+export type DeclarationMode =
+  | "Manual Override"
+  | "Auto-Fallback"
+  | "Auto · Random Draw";
 
 export type RoundControlPhase =
-  | "BETTING_OPEN_LOCKED"
+  | "BETTING_OPEN"
   | "FINAL_COUNTDOWN"
   | "FINALIZED";
 
@@ -41,9 +59,13 @@ export interface ResultControlRoundDTO {
   opensAt: string;
   closesAt: string;
   serverTime: string;
-  secondsRemaining: number;
-  unlockWindowSeconds: number;
-  canDeclare: boolean;
+  bettingClosesAt: string;
+  /** when the result is announced to players */
+  resultAt: string;
+  /** the admin may still set or change the number */
+  canPick: boolean;
+  /** the admin's pick for this round, not announced yet */
+  plannedNumber: number | null;
   winningNumber: number | null;
   declarationMode: string | null;
   declaredAt: string | null;
@@ -63,6 +85,8 @@ export interface RoundResultHistoryDTO {
 }
 
 export interface ResultControlSnapshotDTO {
+  /** play credits only: picking is allowed, and the app tells players the admin picks */
+  demoMode: boolean;
   games: ResultControlGameDTO[];
   selectedGame: ResultControlGameDTO | null;
   round: ResultControlRoundDTO | null;
@@ -87,14 +111,19 @@ export interface ResultControlRepository {
   findLatestRoundForGame(gameId: string): Promise<DrawRoundRecord | null>;
   findRoundById(roundId: string): Promise<DrawRoundRecord | null>;
   listRoundStakes(roundId: string): Promise<RoundNumberStakeRecord[]>;
-  updateRoundClosesAt(
+  /** Exact stake and bet count of the round, from the bets themselves; null when it has none. */
+  getRoundTotals?(
     roundId: string,
-    closesAt: Date,
+  ): Promise<{ poolInr: number; bets: number } | null>;
+  setPlannedNumber(
+    roundId: string,
+    plannedNumber: number | null,
+    adminId: string,
   ): Promise<DrawRoundRecord | null>;
   finalizeRound(input: {
     roundId: string;
     winningNumber: number;
-    declarationMode: "Manual Override" | "Auto-Fallback";
+    declarationMode: DeclarationMode;
     totalPoolInr: number;
     payoutInr: number;
     netHouseProfitInr: number;
@@ -180,10 +209,26 @@ export const drizzleResultControlRepository: ResultControlRepository = {
       .orderBy(asc(roundNumberStakes.numberValue));
   },
 
-  async updateRoundClosesAt(roundId: string, closesAt: Date) {
+  async getRoundTotals(roundId: string) {
+    const [row] = await db
+      .select({
+        poolInr: sql<number>`coalesce(sum(${playerBets.amountInr}), 0)`.mapWith(
+          Number,
+        ),
+        bets: sql<number>`count(*)`.mapWith(Number),
+      })
+      .from(playerBets)
+      .where(eq(playerBets.roundId, roundId));
+    return row && row.bets > 0 ? row : null;
+  },
+
+  async setPlannedNumber(roundId, plannedNumber, adminId) {
     const [updated] = await db
       .update(drawRounds)
-      .set({ closesAt })
+      .set({
+        plannedNumber,
+        plannedByAdminId: plannedNumber === null ? null : adminId,
+      })
       .where(
         and(eq(drawRounds.id, roundId), ne(drawRounds.status, "FINALIZED")),
       )
@@ -191,27 +236,138 @@ export const drizzleResultControlRepository: ResultControlRepository = {
     return updated ?? null;
   },
 
+  /** Announces the result and pays every winning bet, all in one transaction. */
   async finalizeRound(input) {
-    const [updated] = await db
-      .update(drawRounds)
-      .set({
-        status: "FINALIZED",
-        winningNumber: input.winningNumber,
-        declarationMode: input.declarationMode,
-        totalPoolInr: input.totalPoolInr,
-        payoutInr: input.payoutInr,
-        netHouseProfitInr: input.netHouseProfitInr,
-        declaredByAdminId: input.declaredByAdminId,
-        declaredAt: input.declaredAt,
-      })
-      .where(
-        and(
-          eq(drawRounds.id, input.roundId),
-          ne(drawRounds.status, "FINALIZED"),
-        ),
-      )
-      .returning();
-    return updated ?? null;
+    return db.transaction(async (tx) => {
+      // waits for bets still being saved, and stops any more from joining the round
+      const [locked] = await tx
+        .select()
+        .from(drawRounds)
+        .where(
+          and(
+            eq(drawRounds.id, input.roundId),
+            ne(drawRounds.status, "FINALIZED"),
+          ),
+        )
+        .for("update");
+      if (!locked) return null;
+
+      const [game] = await tx
+        .select()
+        .from(games)
+        .where(eq(games.id, locked.gameId));
+      const bets = await tx
+        .select({ bet: playerBets, player: players })
+        .from(playerBets)
+        .innerJoin(players, eq(playerBets.playerId, players.id))
+        .where(eq(playerBets.roundId, locked.id));
+
+      const winners = game
+        ? bets
+            .map((b) => ({
+              ...b,
+              payoutInr: betReturn(game, b.bet, input.winningNumber),
+            }))
+            .filter((w) => w.payoutInr > 0)
+        : [];
+      const totalPoolInr = bets.length
+        ? bets.reduce((sum, b) => sum + b.bet.amountInr, 0)
+        : input.totalPoolInr;
+      const payoutInr = bets.length
+        ? round2(winners.reduce((sum, w) => sum + w.payoutInr, 0))
+        : input.payoutInr;
+
+      const [updated] = await tx
+        .update(drawRounds)
+        .set({
+          status: "FINALIZED",
+          winningNumber: input.winningNumber,
+          declarationMode: input.declarationMode,
+          totalPoolInr,
+          payoutInr,
+          netHouseProfitInr: round2(totalPoolInr - payoutInr),
+          declaredByAdminId: input.declaredByAdminId,
+          declaredAt: input.declaredAt,
+        })
+        .where(eq(drawRounds.id, locked.id))
+        .returning();
+
+      if (bets.length) {
+        await tx
+          .update(playerBets)
+          .set({ payoutInr: 0, settledAt: input.declaredAt })
+          .where(eq(playerBets.roundId, locked.id));
+      }
+
+      if (winners.length) {
+        const betRows = sql.join(
+          winners.map((w) => sql`(${w.bet.id}::uuid, ${w.payoutInr}::numeric)`),
+          sql`, `,
+        );
+        await tx.execute(
+          sql`update player_bets b set payout_inr = v.payout from (values ${betRows}) as v(id, payout) where b.id = v.id`,
+        );
+
+        const credits = new Map<string, number>();
+        for (const w of winners) {
+          credits.set(
+            w.player.id,
+            round2((credits.get(w.player.id) ?? 0) + w.payoutInr),
+          );
+        }
+        const creditRows = sql.join(
+          [...credits].map(([id, won]) => sql`(${id}::uuid, ${won}::numeric)`),
+          sql`, `,
+        );
+        await tx.execute(
+          sql`update players p set wallet_balance_inr = p.wallet_balance_inr + v.won, lifetime_won_inr = p.lifetime_won_inr + v.won, updated_at = now() from (values ${creditRows}) as v(id, won) where p.id = v.id`,
+        );
+
+        await tx.insert(roundWinners).values(
+          winners.map((w) => ({
+            roundId: locked.id,
+            playerCode: w.player.playerCode,
+            playerName: w.player.name,
+            ticketCode: `BET-${w.bet.id.slice(0, 8).toUpperCase()}`,
+            regionLabel: w.player.regionLabel,
+            betAmountInr: w.bet.amountInr,
+            payoutInr: w.payoutInr,
+          })),
+        );
+      }
+
+      if (totalPoolInr > 0) {
+        const code = locked.roundCode ?? `R-${locked.roundNumber}`;
+        const entry = (
+          category: string,
+          direction: "IN" | "OUT",
+          amountInr: number,
+          counterparty: string,
+        ) => ({
+          txnCode: `TXN-${crypto.randomBytes(6).toString("hex").toUpperCase()}`,
+          scopeAdminName: "Super Admin",
+          category,
+          counterparty,
+          direction,
+          amountInr,
+          occurredAt: input.declaredAt,
+        });
+        await tx.insert(ledgerTransactions).values([
+          entry("Round Pool Inflow", "IN", totalPoolInr, `Round #${code} Pool`),
+          ...(payoutInr > 0
+            ? [
+                entry(
+                  "Winning Payout",
+                  "OUT",
+                  payoutInr,
+                  `Round #${code} Winners (#${input.winningNumber})`,
+                ),
+              ]
+            : []),
+        ]);
+      }
+      return updated ?? null;
+    });
   },
 
   async listRecentFinalizedRounds(limit: number) {
@@ -296,30 +452,65 @@ export function selectFallbackWinningNumber(
 
 export function createResultControlService(
   repo: ResultControlRepository = drizzleResultControlRepository,
+  demoMode: boolean = env.demoMode,
 ) {
-  async function finalizeRoundAutoFallback(
-    game: ResultControlGameDTO,
+  /**
+   * Which number wins, once the round's result is due.
+   * Demo mode: the admin's pick, or the game's Auto-Fallback strategy if there is none.
+   * Otherwise: a uniform random draw. Picks and bet amounts play no part in it.
+   */
+  function chooseWinner(
+    game: GameRecord,
+    round: DrawRoundRecord,
+    exposure: NumberExposureDTO[],
+  ): { number: number; mode: DeclarationMode; adminId: string | null } {
+    if (!demoMode) {
+      return {
+        number: crypto.randomInt(game.minNumber, game.maxNumber + 1),
+        mode: "Auto · Random Draw",
+        adminId: null,
+      };
+    }
+    if (round.plannedNumber != null) {
+      return {
+        number: round.plannedNumber,
+        mode: "Manual Override",
+        adminId: round.plannedByAdminId,
+      };
+    }
+    const chosen = selectFallbackWinningNumber(
+      exposure,
+      normalizeStrategy(game.fallbackStrategy),
+    );
+    return {
+      number: chosen?.numberValue ?? game.minNumber,
+      mode: "Auto-Fallback",
+      adminId: null,
+    };
+  }
+
+  async function finalizeDueRound(
+    game: GameRecord,
     round: DrawRoundRecord,
     stakeRows: RoundNumberStakeRecord[],
     now: Date,
   ): Promise<DrawRoundRecord> {
     const computed = computeRoundExposure(game, stakeRows);
-    const chosen = selectFallbackWinningNumber(
-      computed.numberExposure,
-      game.fallbackStrategy,
-    );
-    const winningNumber = chosen?.numberValue ?? game.minNumber;
-    const payoutInr = chosen?.potentialPayoutInr ?? 0;
+    const winner = chooseWinner(game, round, computed.numberExposure);
+    const winningNumber = winner.number;
+    const payoutInr =
+      computed.numberExposure.find((n) => n.numberValue === winningNumber)
+        ?.potentialPayoutInr ?? 0;
     const netHouseProfitInr = computed.totalPoolInr - payoutInr;
 
     const updated = await repo.finalizeRound({
       roundId: round.id,
       winningNumber,
-      declarationMode: "Auto-Fallback",
+      declarationMode: winner.mode,
       totalPoolInr: computed.totalPoolInr,
       payoutInr,
       netHouseProfitInr,
-      declaredByAdminId: null,
+      declaredByAdminId: winner.adminId,
       declaredAt: now,
     });
 
@@ -346,6 +537,7 @@ export function createResultControlService(
       return {
         ok: true,
         data: {
+          demoMode,
           games: [],
           selectedGame: null,
           round: null,
@@ -377,7 +569,8 @@ export function createResultControlService(
       ? gameDTOs.find((g) => g.id === requestedGameId)
       : gameDTOs[0];
 
-    if (!selectedGame) {
+    const gameRow = gameRows.find((g) => g.id === selectedGame?.id);
+    if (!selectedGame || !gameRow) {
       return {
         ok: false,
         status: 404,
@@ -393,33 +586,32 @@ export function createResultControlService(
     if (
       latestRound &&
       latestRound.status !== "FINALIZED" &&
-      latestRound.closesAt.getTime() <= now.getTime()
+      resultAt(gameRow, latestRound).getTime() <= now.getTime()
     ) {
-      latestRound = await finalizeRoundAutoFallback(
-        selectedGame,
+      latestRound = await finalizeDueRound(
+        gameRow,
         latestRound,
         stakeRows,
         now,
       );
     }
 
-    const exposure = computeRoundExposure(selectedGame, stakeRows);
-    const historyRows = await repo.listRecentFinalizedRounds(15);
+    const [totals, historyRows] = await Promise.all([
+      latestRound ? repo.getRoundTotals?.(latestRound.id) : null,
+      repo.listRecentFinalizedRounds(15),
+    ]);
+    const exposure = computeRoundExposure(gameRow, stakeRows, totals ?? null);
 
     let roundDTO: ResultControlRoundDTO | null = null;
     if (latestRound) {
       const isFinalized = latestRound.status === "FINALIZED";
-      const secondsRemaining = isFinalized
-        ? 0
-        : Math.max(
-            0,
-            Math.ceil((latestRound.closesAt.getTime() - now.getTime()) / 1000),
-          );
+      const bettingEnds = bettingClosesAt(gameRow, latestRound);
+      const announcedAt = resultAt(gameRow, latestRound);
       const phase: RoundControlPhase = isFinalized
         ? "FINALIZED"
-        : secondsRemaining <= RESULT_DECLARATION_UNLOCK_SECONDS
-          ? "FINAL_COUNTDOWN"
-          : "BETTING_OPEN_LOCKED";
+        : now < bettingEnds
+          ? "BETTING_OPEN"
+          : "FINAL_COUNTDOWN";
 
       roundDTO = {
         id: latestRound.id,
@@ -430,12 +622,13 @@ export function createResultControlService(
         opensAt: latestRound.opensAt.toISOString(),
         closesAt: latestRound.closesAt.toISOString(),
         serverTime: now.toISOString(),
-        secondsRemaining,
-        unlockWindowSeconds: RESULT_DECLARATION_UNLOCK_SECONDS,
-        canDeclare:
+        bettingClosesAt: bettingEnds.toISOString(),
+        resultAt: announcedAt.toISOString(),
+        canPick:
+          demoMode &&
           !isFinalized &&
-          secondsRemaining > 0 &&
-          secondsRemaining <= RESULT_DECLARATION_UNLOCK_SECONDS,
+          announcedAt.getTime() - now.getTime() > PICK_CUTOFF_MS,
+        plannedNumber: demoMode ? (latestRound.plannedNumber ?? null) : null,
         winningNumber: latestRound.winningNumber,
         declarationMode: latestRound.declarationMode,
         declaredAt: latestRound.declaredAt
@@ -447,6 +640,7 @@ export function createResultControlService(
     return {
       ok: true,
       data: {
+        demoMode,
         games: gameDTOs,
         selectedGame,
         round: roundDTO,
@@ -481,42 +675,6 @@ export function createResultControlService(
       return buildSnapshot(requestedGameId, now);
     },
 
-    async simulateCountdown(
-      input: { gameId: string; roundId: string; seconds: number },
-      now: Date = new Date(),
-    ): Promise<
-      | { ok: true; data: ResultControlSnapshotDTO }
-      | { ok: false; status: 400 | 404 | 409; message: string }
-    > {
-      const round = await repo.findRoundById(input.roundId);
-      if (!round || round.gameId !== input.gameId) {
-        return {
-          ok: false,
-          status: 404,
-          message: "Active round not found for the selected game.",
-        };
-      }
-      if (round.status === "FINALIZED") {
-        return {
-          ok: false,
-          status: 409,
-          message: "Round is already finalized and cannot enter countdown.",
-        };
-      }
-
-      const targetClosesAt = new Date(now.getTime() + input.seconds * 1000);
-      const updated = await repo.updateRoundClosesAt(round.id, targetClosesAt);
-      if (!updated) {
-        return {
-          ok: false,
-          status: 409,
-          message: "Round is already finalized.",
-        };
-      }
-
-      return buildSnapshot(input.gameId, now);
-    },
-
     async updateFallbackStrategy(
       input: { gameId: string; strategy: FallbackStrategy },
       now: Date = new Date(),
@@ -538,31 +696,35 @@ export function createResultControlService(
       return buildSnapshot(input.gameId, now);
     },
 
-    async declareWinner(
+    /** Sets (or, with null, clears) the number that will be announced for a running round. */
+    async pickNumber(
       input: {
         gameId: string;
         roundId: string;
-        winningNumber: number;
+        winningNumber: number | null;
         adminId: string;
       },
       now: Date = new Date(),
     ): Promise<
       | { ok: true; data: ResultControlSnapshotDTO }
-      | { ok: false; status: 400 | 404 | 409; message: string }
+      | { ok: false; status: 400 | 403 | 404 | 409; message: string }
     > {
-      const gameRow = await repo.findGameById(input.gameId);
-      if (!gameRow) {
+      if (!demoMode) {
         return {
           ok: false,
-          status: 404,
-          message: "Selected game not found.",
+          status: 403,
+          message:
+            "Results are a random draw. Numbers can only be picked in demo mode.",
         };
       }
-      const game = toGameDTO(gameRow);
-
+      const game = await repo.findGameById(input.gameId);
+      if (!game) {
+        return { ok: false, status: 404, message: "Selected game not found." };
+      }
       if (
-        input.winningNumber < game.minNumber ||
-        input.winningNumber > game.maxNumber
+        input.winningNumber !== null &&
+        (input.winningNumber < game.minNumber ||
+          input.winningNumber > game.maxNumber)
       ) {
         return {
           ok: false,
@@ -570,7 +732,6 @@ export function createResultControlService(
           message: `Winning number must be between ${game.minNumber} and ${game.maxNumber} for ${game.name}.`,
         };
       }
-
       const round = await repo.findRoundById(input.roundId);
       if (!round || round.gameId !== game.id) {
         return {
@@ -579,66 +740,23 @@ export function createResultControlService(
           message: "Active round not found for the selected game.",
         };
       }
-
-      if (round.status === "FINALIZED") {
-        return {
-          ok: false,
-          status: 409,
-          message: "Result has already been declared for this round.",
-        };
+      const tooLate = {
+        ok: false as const,
+        status: 409 as const,
+        message: "Too late: this round's result has been announced.",
+      };
+      if (
+        round.status === "FINALIZED" ||
+        resultAt(game, round).getTime() - now.getTime() <= PICK_CUTOFF_MS
+      ) {
+        return tooLate;
       }
-
-      const secondsRemaining = Math.ceil(
-        (round.closesAt.getTime() - now.getTime()) / 1000,
+      const updated = await repo.setPlannedNumber(
+        round.id,
+        input.winningNumber,
+        input.adminId,
       );
-
-      if (secondsRemaining > RESULT_DECLARATION_UNLOCK_SECONDS) {
-        return {
-          ok: false,
-          status: 400,
-          message:
-            "Result declaration unlocks automatically only during the final 1-minute countdown window.",
-        };
-      }
-
-      const stakeRows = await repo.listRoundStakes(round.id);
-
-      if (secondsRemaining <= 0) {
-        await finalizeRoundAutoFallback(game, round, stakeRows, now);
-        return {
-          ok: false,
-          status: 409,
-          message:
-            "Countdown reached 00:00; round was finalized automatically by Auto-Fallback.",
-        };
-      }
-
-      const exposure = computeRoundExposure(game, stakeRows);
-      const selectedExposure = exposure.numberExposure.find(
-        (item) => item.numberValue === input.winningNumber,
-      );
-      const payoutInr = selectedExposure?.potentialPayoutInr ?? 0;
-      const netHouseProfitInr = exposure.totalPoolInr - payoutInr;
-
-      const updated = await repo.finalizeRound({
-        roundId: round.id,
-        winningNumber: input.winningNumber,
-        declarationMode: "Manual Override",
-        totalPoolInr: exposure.totalPoolInr,
-        payoutInr,
-        netHouseProfitInr,
-        declaredByAdminId: input.adminId,
-        declaredAt: now,
-      });
-
-      if (!updated) {
-        return {
-          ok: false,
-          status: 409,
-          message: "Result was already finalized concurrently.",
-        };
-      }
-
+      if (!updated) return tooLate;
       return buildSnapshot(game.id, now);
     },
   };

@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  numeric,
   pgTable,
   timestamp,
   uniqueIndex,
@@ -18,12 +19,16 @@ export const games = pgTable("games", {
   minNumber: integer("min_number").notNull().default(0),
   maxNumber: integer("max_number").notNull().default(9),
   payoutMultiplier: integer("payout_multiplier").notNull().default(9),
+  /** what the number 0 pays, when it differs from the rest (Lucky 36: 40x); null = payoutMultiplier */
+  zeroPayoutMultiplier: integer("zero_payout_multiplier"),
   roundDurationSeconds: integer("round_duration_seconds")
     .notNull()
     .default(900),
   countdownWindowSeconds: integer("countdown_window_seconds")
     .notNull()
     .default(60),
+  /** how long after betting closes the result is announced; null = at the very end of the round */
+  resultDelaySeconds: integer("result_delay_seconds"),
   minBetInr: integer("min_bet_inr").notNull().default(10),
   maxBetInr: integer("max_bet_inr").notNull().default(1000),
   lotsPerRound: integer("lots_per_round").notNull().default(1),
@@ -51,9 +56,15 @@ export const drawRounds = pgTable(
     closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
     winningNumber: integer("winning_number"),
     declarationMode: varchar("declaration_mode", { length: 32 }),
-    totalPoolInr: integer("total_pool_inr"),
-    payoutInr: integer("payout_inr"),
-    netHouseProfitInr: integer("net_house_profit_inr"),
+    /** the admin's pick, kept secret until the result is announced (demo mode only) */
+    plannedNumber: integer("planned_number"),
+    plannedByAdminId: uuid("planned_by_admin_id").references(
+      () => admins.id,
+      { onDelete: "set null" },
+    ),
+    totalPoolInr: numeric("total_pool_inr", { precision: 16, scale: 2, mode: "number" }),
+    payoutInr: numeric("payout_inr", { precision: 16, scale: 2, mode: "number" }),
+    netHouseProfitInr: numeric("net_house_profit_inr", { precision: 16, scale: 2, mode: "number" }),
     declaredByAdminId: uuid("declared_by_admin_id").references(
       () => admins.id,
       { onDelete: "set null" },
@@ -80,7 +91,7 @@ export const roundNumberStakes = pgTable(
       .notNull()
       .references(() => drawRounds.id, { onDelete: "cascade" }),
     numberValue: integer("number_value").notNull(),
-    totalStakeInr: integer("total_stake_inr").notNull().default(0),
+    totalStakeInr: numeric("total_stake_inr", { precision: 16, scale: 2, mode: "number" }).notNull().default(0),
     betCount: integer("bet_count").notNull().default(0),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
@@ -131,8 +142,8 @@ export const roundWinners = pgTable(
     playerName: varchar("player_name", { length: 120 }).notNull(),
     ticketCode: varchar("ticket_code", { length: 48 }).notNull(),
     regionLabel: varchar("region_label", { length: 80 }).notNull(),
-    betAmountInr: integer("bet_amount_inr").notNull(),
-    payoutInr: integer("payout_inr").notNull(),
+    betAmountInr: numeric("bet_amount_inr", { precision: 16, scale: 2, mode: "number" }).notNull(),
+    payoutInr: numeric("payout_inr", { precision: 16, scale: 2, mode: "number" }).notNull(),
     status: varchar("status", { length: 24 }).notNull().default("CREDITED"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()

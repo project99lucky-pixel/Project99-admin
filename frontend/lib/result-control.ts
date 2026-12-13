@@ -60,21 +60,6 @@ export function getResultControlSnapshot(gameId?: string) {
   );
 }
 
-export function simulateFinalCountdown(
-  gameId: string,
-  roundId: string,
-  seconds = 30,
-) {
-  return requestResultControl(
-    "/api/result-control/simulate-countdown",
-    {
-      method: "POST",
-      body: JSON.stringify({ gameId, roundId, seconds }),
-    },
-    "Failed to simulate final countdown.",
-  );
-}
-
 export function updateFallbackStrategy(
   gameId: string,
   strategy: FallbackStrategy,
@@ -89,17 +74,18 @@ export function updateFallbackStrategy(
   );
 }
 
-export function declareRoundWinner(
+/** Demo mode only. `null` clears the pick. */
+export function pickWinningNumber(
   gameId: string,
   roundId: string,
-  winningNumber: number,
+  winningNumber: number | null,
 ) {
   return requestResultControl(
-    "/api/result-control/declare",
+    "/api/result-control/pick",
     {
       method: "POST",
       body: JSON.stringify({ gameId, roundId, winningNumber }),
     },
-    "Failed to declare winning number.",
+    "Failed to set the winning number.",
   );
 }

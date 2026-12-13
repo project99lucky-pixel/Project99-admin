@@ -18,9 +18,8 @@ export function createResultControlRouter(
   router.use(requireAuth, requireRole("super"));
 
   router.get("/", controller.getState);
-  router.post("/simulate-countdown", controller.simulateCountdown);
   router.patch("/fallback-strategy", controller.updateFallbackStrategy);
-  router.post("/declare", controller.declareWinner);
+  router.post("/pick", controller.pickNumber);
 
   return router;
 }

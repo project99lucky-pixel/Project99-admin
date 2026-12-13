@@ -220,7 +220,7 @@ export function PlayerManagementPanel({ admin }: PlayerManagementPanelProps) {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-accent text-on-accent clay-btn-yellow font-mono text-label-md font-bold uppercase tracking-wider cursor-pointer"
         >
           <UserPlus className="size-4" aria-hidden="true" />
-          <span>Create Player</span>
+          <span>Create Player ID</span>
         </button>
       </div>
 
@@ -232,8 +232,8 @@ export function PlayerManagementPanel({ admin }: PlayerManagementPanelProps) {
               aria-hidden="true"
             />
             <span>
-              One-time credentials for{" "}
-              <strong>{issuedCredentials.name}</strong>:
+              App login for <strong>{issuedCredentials.name}</strong>. Copy it
+              now, the password isn&apos;t shown again:
             </span>
             <span className="font-mono px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-label-md">
               ID: {issuedCredentials.playerCode}
@@ -307,7 +307,7 @@ export function PlayerManagementPanel({ admin }: PlayerManagementPanelProps) {
               No Player Profiles Found
             </p>
             <p className="font-body text-body-md text-on-surface-variant">
-              Click <strong>+ Create Player</strong> to provision a new player
+              Click <strong>Create Player ID</strong> to provision a new player
               account.
             </p>
           </div>
@@ -356,8 +356,8 @@ export function PlayerManagementPanel({ admin }: PlayerManagementPanelProps) {
                             <span className="font-mono text-[11px] text-on-surface-variant">
                               {player.playerCode} &bull;{" "}
                               {player.hasPassword
-                                ? "Argon2id Protected"
-                                : "Password Unset"}
+                                ? "Can sign in"
+                                : "No password set"}
                             </span>
                           </div>
                         </div>

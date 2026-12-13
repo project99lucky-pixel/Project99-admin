@@ -105,18 +105,38 @@ function memoryRepo(game: GameRecord, rounds: DrawRoundRecord[]) {
   return { repo, resultControl, autoFinalizedCount: () => autoFinalized };
 }
 
-test("round engine opens the next round right after a result", async () => {
+test("round engine opens the next round when the last one's time is up, back to back", async () => {
   const game = makeGame();
-  const rounds = [makeRound({ roundNumber: 7, status: "FINALIZED", winningNumber: 3, declaredAt: NOW })];
+  const rounds = [makeRound({ roundNumber: 7, status: "FINALIZED", winningNumber: 3, declaredAt: NOW, closesAt: new Date(NOW.getTime() - 1500) })];
   const { repo, resultControl } = memoryRepo(game, rounds);
   await createRoundEngine(repo, resultControl, platformWith({})).tick(NOW);
 
   const next = rounds.find((r) => r.roundNumber === 8);
   assert.ok(next, "round 8 is opened");
   assert.equal(next.status, "LIVE");
-  assert.equal(next.opensAt.getTime(), NOW.getTime());
-  assert.equal(next.closesAt.getTime(), NOW.getTime() + 1800 * 1000);
+  assert.equal(next.opensAt.getTime(), NOW.getTime() - 1500);
+  assert.equal(next.closesAt.getTime(), NOW.getTime() - 1500 + 1800 * 1000);
   assert.equal(next.roundCode, "LD-20261212-08");
+});
+
+test("round engine waits while an announced result is still being shown", async () => {
+  const game = makeGame();
+  const rounds = [makeRound({ roundNumber: 7, status: "FINALIZED", winningNumber: 3, declaredAt: NOW })];
+  const { repo, resultControl } = memoryRepo(game, rounds);
+  await createRoundEngine(repo, resultControl, platformWith({})).tick(NOW);
+  assert.equal(rounds.length, 1);
+});
+
+test("round engine announces a result at its time, before the round ends", async () => {
+  const game = makeGame({ resultDelaySeconds: 15 });
+  const open = makeRound({ opensAt: new Date(NOW.getTime() - 80_000), closesAt: new Date(NOW.getTime() + 40_000) });
+  let asked = 0;
+  const { repo } = memoryRepo(game, [open]);
+  const resultControl = { getState: async () => { asked++; return { ok: true }; } } as unknown as ResultControlService;
+  await createRoundEngine(repo, resultControl, platformWith({})).tick(new Date(NOW.getTime() - 10_000));
+  assert.equal(asked, 0, "10 s after betting closed: not yet");
+  await createRoundEngine(repo, resultControl, platformWith({})).tick(NOW);
+  assert.equal(asked, 1, "20 s after betting closed: due");
 });
 
 test("round engine auto-finalizes an overdue round, then opens the next", async () => {
@@ -147,7 +167,7 @@ test("round engine opens nothing while paused, outside hours, or for a paused ga
     { name: "game paused", game: makeGame({ isPaused: true }), platform: platformWith({}) },
   ];
   for (const c of cases) {
-    const rounds = [makeRound({ roundNumber: 1, status: "FINALIZED", winningNumber: 1, declaredAt: NOW })];
+    const rounds = [makeRound({ roundNumber: 1, status: "FINALIZED", winningNumber: 1, declaredAt: NOW, closesAt: new Date(NOW.getTime() - 1500) })];
     const { repo, resultControl } = memoryRepo(c.game, rounds);
     await createRoundEngine(repo, resultControl, c.platform).tick(NOW);
     assert.equal(rounds.length, 1, `${c.name}: no new round`);

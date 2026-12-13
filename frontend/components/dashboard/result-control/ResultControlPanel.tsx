@@ -5,17 +5,14 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
-  FastForward,
-  Lock,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  Unlock,
+  Timer,
 } from "lucide-react";
 import {
-  declareRoundWinner,
   getResultControlSnapshot,
-  simulateFinalCountdown,
+  pickWinningNumber,
   updateFallbackStrategy,
 } from "@/lib/result-control";
 import type {
@@ -59,14 +56,15 @@ export function ResultControlPanel({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<
-    "countdown" | "strategy" | "declare" | null
+    "strategy" | "pick" | null
   >(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     kind: "success" | "error";
     text: string;
   } | null>(null);
 
-  const autoFallbackSyncedRoundRef = useRef<string | null>(null);
+  const lastRoundRef = useRef<string | null>(null);
   const isSuper = admin.role === "super";
 
   const applySnapshot = useCallback((next: ResultControlSnapshot) => {
@@ -80,6 +78,11 @@ export function ResultControlPanel({
     setNowMs(Date.now());
   }, []);
 
+  const wantedGameRef = useRef(selectedGameId);
+  useEffect(() => {
+    wantedGameRef.current = selectedGameId;
+  }, [selectedGameId]);
+
   const loadSnapshot = useCallback(
     async (gameId?: string) => {
       if (!isSuper) {
@@ -87,14 +90,12 @@ export function ResultControlPanel({
         return;
       }
       const res = await getResultControlSnapshot(gameId);
+      if (wantedGameRef.current !== gameId) return; // another game was opened meanwhile
       if (res.success && res.data) {
         applySnapshot(res.data);
-        setFeedback((prev) => (prev?.kind === "error" ? null : prev));
+        setLoadError(null);
       } else {
-        setFeedback({
-          kind: "error",
-          text: res.message ?? "Unable to load Result Control.",
-        });
+        setLoadError(res.message ?? "Unable to load Result Control.");
       }
       setLoading(false);
     },
@@ -119,7 +120,7 @@ export function ResultControlPanel({
 
     const pollInterval = window.setInterval(() => {
       void loadSnapshot(selectedGameId);
-    }, 15_000);
+    }, 2_000); // bets come in all the time
 
     return () => {
       window.clearTimeout(initTimer);
@@ -137,44 +138,45 @@ export function ResultControlPanel({
   const round = snapshot?.round ?? null;
   const activeGame = snapshot?.selectedGame ?? null;
 
-  const remainingSeconds = useMemo(() => {
-    if (!round || round.status === "FINALIZED") return 0;
-    const closesMs = new Date(round.closesAt).getTime();
-    if (Number.isNaN(closesMs)) return round.secondsRemaining;
-    const adjustedNow = nowMs + serverOffsetMs;
-    return Math.max(0, Math.ceil((closesMs - adjustedNow) / 1000));
-  }, [round, nowMs, serverOffsetMs]);
+  const demoMode = snapshot?.demoMode ?? false;
 
-  const effectivePhase = useMemo(() => {
-    if (!round) return null;
-    if (round.status === "FINALIZED") return "FINALIZED" as const;
-    if (remainingSeconds <= round.unlockWindowSeconds) {
-      return "FINAL_COUNTDOWN" as const;
-    }
-    return "BETTING_OPEN_LOCKED" as const;
-  }, [round, remainingSeconds]);
+  const serverNow = nowMs + serverOffsetMs;
+  const secondsTo = (iso: string) =>
+    Math.max(0, Math.ceil((new Date(iso).getTime() - serverNow) / 1000));
+  const phase = !round
+    ? null
+    : round.status === "FINALIZED"
+      ? ("FINALIZED" as const)
+      : secondsTo(round.bettingClosesAt) > 0
+        ? ("BETTING_OPEN" as const)
+        : ("FINAL_COUNTDOWN" as const);
+  const timer =
+    phase === "BETTING_OPEN" && round
+      ? { label: "Betting closes in", seconds: secondsTo(round.bettingClosesAt) }
+      : phase === "FINAL_COUNTDOWN" && round
+        ? { label: "Result in", seconds: secondsTo(round.resultAt) }
+        : { label: "Next round in", seconds: round ? secondsTo(round.closesAt) : 0 };
+  const canPick = Boolean(
+    demoMode &&
+      round &&
+      phase !== "FINALIZED" &&
+      secondsTo(round.resultAt) > 1,
+  );
 
-  const canDeclare =
-    Boolean(round) &&
-    round?.status !== "FINALIZED" &&
-    remainingSeconds > 0 &&
-    remainingSeconds <= (round?.unlockWindowSeconds ?? 60);
-
+  // a new round: the number looked at in the last one is no longer selected
+  const roundId = round?.id ?? null;
   useEffect(() => {
-    if (!round || round.status === "FINALIZED") return;
-    if (remainingSeconds > 0) {
-      if (autoFallbackSyncedRoundRef.current === round.id) {
-        autoFallbackSyncedRoundRef.current = null;
-      }
-      return;
+    if (roundId === null) return;
+    if (lastRoundRef.current !== null && lastRoundRef.current !== roundId) {
+      const t = window.setTimeout(() => {
+        setSelectedNumber(null);
+        setFeedback(null);
+      }, 0);
+      lastRoundRef.current = roundId;
+      return () => window.clearTimeout(t);
     }
-    if (autoFallbackSyncedRoundRef.current === round.id) return;
-    autoFallbackSyncedRoundRef.current = round.id;
-    const syncTimer = window.setTimeout(() => {
-      void loadSnapshot(selectedGameId);
-    }, 300);
-    return () => window.clearTimeout(syncTimer);
-  }, [remainingSeconds, round, selectedGameId, loadSnapshot]);
+    lastRoundRef.current = roundId;
+  }, [roundId]);
 
   const selectedExposure: NumberExposureItem | null = useMemo(() => {
     if (selectedNumber === null || !snapshot) return null;
@@ -189,26 +191,6 @@ export function ResultControlPanel({
     setSelectedGameId(gameId);
     setSelectedNumber(null);
     setFeedback(null);
-  }
-
-  async function handleSimulateCountdown() {
-    if (!activeGame || !round || round.status === "FINALIZED") return;
-    setBusyAction("countdown");
-    setFeedback(null);
-    const res = await simulateFinalCountdown(activeGame.id, round.id, 30);
-    if (res.success && res.data) {
-      applySnapshot(res.data);
-      setFeedback({
-        kind: "success",
-        text: "Final countdown simulated (00:30 remaining). Manual declaration unlocked.",
-      });
-    } else {
-      setFeedback({
-        kind: "error",
-        text: res.message ?? "Failed to simulate countdown.",
-      });
-    }
-    setBusyAction(null);
   }
 
   async function handleStrategyChange(nextStrategy: FallbackStrategy) {
@@ -231,27 +213,25 @@ export function ResultControlPanel({
     setBusyAction(null);
   }
 
-  async function handleDeclareWinner() {
-    if (!activeGame || !round || selectedExposure === null) return;
-    setBusyAction("declare");
+  async function handlePick(winningNumber: number | null) {
+    if (!activeGame || !round) return;
+    setBusyAction("pick");
     setFeedback(null);
-    const res = await declareRoundWinner(
-      activeGame.id,
-      round.id,
-      selectedExposure.numberValue,
-    );
+    const res = await pickWinningNumber(activeGame.id, round.id, winningNumber);
     if (res.success && res.data) {
       applySnapshot(res.data);
       setFeedback({
         kind: "success",
-        text: `Winning number #${selectedExposure.numberValue} declared for #${round.roundCode}.`,
+        text:
+          winningNumber === null
+            ? `Pick cleared for #${round.roundCode}. Auto-Fallback will choose.`
+            : `Number ${winningNumber} will win #${round.roundCode}. Players see it when the result is announced.`,
       });
     } else {
       setFeedback({
         kind: "error",
-        text: res.message ?? "Unable to declare winning number.",
+        text: res.message ?? "Unable to set the winning number.",
       });
-      await loadSnapshot(activeGame.id);
     }
     setBusyAction(null);
   }
@@ -300,11 +280,12 @@ export function ResultControlPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-lg text-on-surface">
-            Result Control &amp; House Protection
+            Result Control
           </h2>
           <p className="font-body text-body-md text-on-surface-variant">
-            Declare winning numbers during the final countdown window or rely on
-            the zero-loss Auto-Fallback Engine.
+            {demoMode
+              ? "Demo mode: see live bets and pick the winning number. The app tells players that the admin picks."
+              : "Live bets per number. Every result is a random draw."}
           </p>
         </div>
 
@@ -337,30 +318,18 @@ export function ResultControlPanel({
             })}
           </div>
 
-          <button
-            type="button"
-            disabled={
-              busyAction !== null ||
-              !round ||
-              round.status === "FINALIZED"
-            }
-            onClick={() => void handleSimulateCountdown()}
-            className={cn(
-              "inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border font-body text-label-md font-semibold transition-all",
-              round && round.status !== "FINALIZED"
-                ? "border-gold-border/70 bg-accent-container/60 text-amber-900 dark:text-accent hover:bg-accent-container cursor-pointer"
-                : "border-outline-variant/60 text-on-surface-variant opacity-55 cursor-not-allowed",
-            )}
-          >
-            <FastForward className="size-3.5" aria-hidden="true" />
-            <span>
-              {busyAction === "countdown"
-                ? "Simulating..."
-                : "Simulate Final Countdown (00:30)"}
-            </span>
-          </button>
         </div>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-xl px-4 py-3 border flex items-center gap-2.5 font-body text-body-md border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300"
+        >
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          <span>{loadError} Trying again…</span>
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -396,89 +365,105 @@ export function ResultControlPanel({
                   {round ? round.roundCode : "STANDBY"}
                 </h3>
 
-                {effectivePhase === "BETTING_OPEN_LOCKED" && (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-outline-variant bg-surface-container-highest font-mono text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                    BETTING OPEN - LOCKED
+                {phase === "BETTING_OPEN" && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-emerald-500/50 bg-emerald-500/15 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    BETTING OPEN
                   </span>
                 )}
-                {effectivePhase === "FINAL_COUNTDOWN" && (
+                {phase === "FINAL_COUNTDOWN" && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-amber-500/50 bg-amber-500/15 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                    FINAL COUNTDOWN · UNLOCKED
+                    BETTING CLOSED
                   </span>
                 )}
-                {effectivePhase === "FINALIZED" && (
+                {phase === "FINALIZED" && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-emerald-500/50 bg-emerald-500/15 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                    FINALIZED · #{round?.winningNumber}
+                    RESULT · #{round?.winningNumber}
                   </span>
                 )}
               </div>
 
               <p className="font-body text-body-md text-on-surface-variant flex flex-wrap items-center gap-1.5">
-                <span>Total Pool:</span>
+                <span>Total bet:</span>
                 <strong className="font-mono text-on-surface tabular-nums">
                   {formatINR(summary?.totalPoolInr ?? 0)}
                 </strong>
                 <span aria-hidden="true">•</span>
-                <span>Click any number below to preview House P&amp;L.</span>
+                <span>
+                  {summary?.totalBets ?? 0}{" "}
+                  {summary?.totalBets === 1 ? "bet" : "bets"}
+                </span>
               </p>
             </div>
 
             <div className="flex flex-col items-end shrink-0">
               <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-on-surface-variant">
-                Time Remaining
+                {timer.label}
               </span>
               <span
                 className={cn(
                   "font-mono text-headline-lg font-bold tabular-nums leading-tight",
-                  effectivePhase === "FINAL_COUNTDOWN"
+                  phase === "FINAL_COUNTDOWN"
                     ? "text-amber-600 dark:text-accent"
-                    : effectivePhase === "FINALIZED"
+                    : phase === "FINALIZED"
                       ? "text-emerald-600 dark:text-emerald-400"
                       : "text-on-surface",
                 )}
               >
-                {formatTimerClock(remainingSeconds)}
+                {formatTimerClock(timer.seconds)}
               </span>
             </div>
           </div>
 
-          {effectivePhase === "BETTING_OPEN_LOCKED" && round && (
-            <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-amber-800 dark:text-amber-300 font-body text-body-md">
-                <Lock className="size-4 shrink-0" aria-hidden="true" />
-                <span>
-                  Result declaration unlocks automatically during the final{" "}
-                  <strong>1-minute</strong> countdown window.
-                </span>
+          {phase !== "FINALIZED" && round && demoMode && (
+            <div
+              className={cn(
+                "rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 font-body text-body-md",
+                round.plannedNumber !== null
+                  ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                  : "border-amber-500/45 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Timer className="size-4 shrink-0" aria-hidden="true" />
+                {round.plannedNumber !== null ? (
+                  <span>
+                    Number{" "}
+                    <strong className="font-mono">{round.plannedNumber}</strong>{" "}
+                    is set to win. You can change it until the result is
+                    announced.
+                  </span>
+                ) : (
+                  <span>
+                    No number picked yet. Pick one any time before the result,
+                    in{" "}
+                    <strong className="font-mono">
+                      {formatTimerClock(secondsTo(round.resultAt))}
+                    </strong>
+                    .
+                  </span>
+                )}
               </div>
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => void handleSimulateCountdown()}
-                className="px-3.5 py-1.5 rounded-lg bg-accent text-on-accent clay-btn-yellow font-body text-label-md font-bold whitespace-nowrap cursor-pointer disabled:opacity-60"
-              >
-                {busyAction === "countdown" ? "Unlocking..." : "Test Countdown"}
-              </button>
+              {round.plannedNumber !== null && (
+                <button
+                  type="button"
+                  disabled={!canPick || busyAction !== null}
+                  onClick={() => void handlePick(null)}
+                  className="px-3.5 py-1.5 rounded-lg border border-emerald-500/50 font-body text-label-md font-bold whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  Clear pick
+                </button>
+              )}
             </div>
           )}
 
-          {effectivePhase === "FINAL_COUNTDOWN" && (
-            <div className="rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-4 py-3 flex items-center gap-2.5 text-emerald-800 dark:text-emerald-300 font-body text-body-md">
-              <Unlock className="size-4 shrink-0" aria-hidden="true" />
-              <span>
-                Final countdown active — select any number below and click{" "}
-                <strong>Declare Winner</strong> before 00:00.
-              </span>
-            </div>
-          )}
-
-          {effectivePhase === "FINALIZED" && round && (
+          {phase === "FINALIZED" && round && (
             <div className="rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-3 text-emerald-800 dark:text-emerald-300 font-body text-body-md">
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
                 <span>
-                  Round #{round.roundCode} finalized with winning number{" "}
+                  Round #{round.roundCode}: winning number{" "}
                   <strong className="font-mono">#{round.winningNumber}</strong>{" "}
                   ({round.declarationMode ?? "Declared"}).
                 </span>
@@ -502,9 +487,12 @@ export function ResultControlPanel({
               {exposures.map((item) => {
                 const isSelected = selectedNumber === item.numberValue;
                 const isWinner =
-                  effectivePhase === "FINALIZED" &&
+                  phase === "FINALIZED" &&
                   round?.winningNumber === item.numberValue;
                 const isProfitable = item.houseNetInr >= 0;
+                const isPlanned =
+                  phase !== "FINALIZED" &&
+                  round?.plannedNumber === item.numberValue;
 
                 return (
                   <button
@@ -516,7 +504,7 @@ export function ResultControlPanel({
                       "group rounded-xl p-3 text-left transition-all border flex flex-col gap-1.5 cursor-pointer",
                       isSelected
                         ? "border-accent bg-accent-container/45 ring-2 ring-accent/55"
-                        : isWinner
+                        : isWinner || isPlanned
                           ? "border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500/50"
                           : isProfitable
                             ? "border-outline-variant/75 bg-surface-container/65 hover:border-emerald-500/55 hover:bg-emerald-500/5"
@@ -527,42 +515,34 @@ export function ResultControlPanel({
                       <span className="font-mono text-title-md font-bold text-on-surface tabular-nums">
                         {item.numberValue}
                       </span>
-                      <span
-                        className={cn(
-                          "w-2 h-2 rounded-full shrink-0",
-                          isWinner
-                            ? "bg-amber-400"
-                            : isProfitable
-                              ? "bg-emerald-500"
-                              : "bg-rose-500",
-                        )}
-                        aria-hidden="true"
-                      />
+                      {isWinner || isPlanned ? (
+                        <span className="px-1.5 rounded-full bg-emerald-600 text-white font-mono text-[10px] font-bold uppercase">
+                          {isWinner ? "Won" : "Picked"}
+                        </span>
+                      ) : (
+                        <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                          {item.betCount} {item.betCount === 1 ? "bet" : "bets"}
+                        </span>
+                      )}
                     </div>
 
                     <div
                       className={cn(
-                        "font-mono text-label-md font-semibold tabular-nums truncate",
-                        isProfitable
-                          ? "text-emerald-700 dark:text-emerald-400"
-                          : "text-rose-700 dark:text-rose-400",
+                        "font-mono text-title-md font-bold tabular-nums truncate",
+                        item.totalStakeInr > 0
+                          ? "text-on-surface"
+                          : "text-on-surface-variant opacity-60",
                       )}
-                      title={`House Net: ${isProfitable ? "+" : "-"}${formatINR(Math.abs(item.houseNetInr))}`}
+                      title={`Bet on ${item.numberValue}`}
                     >
-                      {isProfitable ? "+" : "-"}
-                      {formatINR(Math.abs(item.houseNetInr))}
+                      {formatINR(item.totalStakeInr)}
                     </div>
 
-                    <div className="flex items-center justify-between gap-1 text-[11px] font-mono text-on-surface-variant tabular-nums">
-                      <span
-                        className="truncate"
-                        title={`Total outgoing payout if #${item.numberValue} wins`}
-                      >
-                        Out: {formatINR(item.potentialPayoutInr)}
-                      </span>
-                      <span className="shrink-0 opacity-85">
-                        {item.betCount} bets
-                      </span>
+                    <div
+                      className="text-[11px] font-mono text-on-surface-variant tabular-nums truncate"
+                      title={`Paid out to players if ${item.numberValue} wins`}
+                    >
+                      Pays {formatINR(item.potentialPayoutInr)}
                     </div>
                   </button>
                 );
@@ -574,7 +554,7 @@ export function ResultControlPanel({
         <aside className="xl:col-span-4 flex flex-col gap-4">
 
           <section
-            aria-label="Declaration preview"
+            aria-label="Selected number"
             className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col gap-4"
           >
             <div className="flex items-center justify-between gap-2">
@@ -584,7 +564,7 @@ export function ResultControlPanel({
                   aria-hidden="true"
                 />
                 <h3 className="font-title text-title-md text-on-surface">
-                  Declaration Preview
+                  {demoMode ? "Pick the Winner" : "Number Details"}
                 </h3>
               </div>
               {selectedExposure && (
@@ -596,8 +576,8 @@ export function ResultControlPanel({
 
             {selectedExposure === null ? (
               <div className="rounded-xl border border-dashed border-outline-variant/80 bg-surface-container/40 p-6 text-center font-body text-body-md text-on-surface-variant">
-                Click any number in the grid to inspect exact payout liability
-                and net house profit before declaring.
+                Click a number in the grid to see its bets
+                {demoMode ? " and make it the winner." : "."}
               </div>
             ) : (
               <div className="flex flex-col gap-3.5">
@@ -614,7 +594,7 @@ export function ResultControlPanel({
 
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-on-surface-variant">
-                      Slot Stake Placed
+                      Amount bet
                     </span>
                     <span className="font-mono text-on-surface tabular-nums">
                       {formatINR(selectedExposure.totalStakeInr)}
@@ -623,7 +603,7 @@ export function ResultControlPanel({
 
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-on-surface-variant">
-                      Outgoing Payout ({summary?.payoutMultiplier ?? 9}x)
+                      Payout if it wins
                     </span>
                     <span className="font-mono font-semibold text-amber-700 dark:text-amber-400 tabular-nums">
                       {formatINR(selectedExposure.potentialPayoutInr)}
@@ -657,42 +637,47 @@ export function ResultControlPanel({
                       aria-hidden="true"
                     />
                     <span>
-                      High liability exposure: declaring #
-                      {selectedExposure.numberValue} will pay out more than the
-                      current pool.
+                      If {selectedExposure.numberValue} wins, players are paid more
+                      than the total bet this round.
                     </span>
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  disabled={!canDeclare || busyAction !== null}
-                  onClick={() => void handleDeclareWinner()}
-                  className={cn(
-                    "w-full py-2.5 px-4 rounded-xl font-body text-label-lg font-bold transition-all flex items-center justify-center gap-2",
-                    canDeclare && busyAction === null
-                      ? "bg-accent text-on-accent clay-btn-yellow cursor-pointer"
-                      : "bg-surface-container-highest text-on-surface-variant border border-outline-variant/70 opacity-65 cursor-not-allowed",
-                  )}
-                >
-                  <Sparkles className="size-4" aria-hidden="true" />
-                  <span>
-                    {busyAction === "declare"
-                      ? "Declaring Result..."
-                      : `Declare #${selectedExposure.numberValue} as Winner`}
-                  </span>
-                </button>
-
-                {!canDeclare && round?.status !== "FINALIZED" && (
-                  <p className="text-center font-mono text-[11px] text-on-surface-variant">
-                    Unlocks automatically when Timer &le; 01:00 (or use Test
-                    Countdown).
-                  </p>
+                {demoMode && (
+                  <button
+                    type="button"
+                    disabled={
+                      !canPick ||
+                      busyAction !== null ||
+                      round?.plannedNumber === selectedExposure.numberValue
+                    }
+                    onClick={() => void handlePick(selectedExposure.numberValue)}
+                    className={cn(
+                      "w-full py-2.5 px-4 rounded-xl font-body text-label-lg font-bold transition-all flex items-center justify-center gap-2",
+                      canPick &&
+                        busyAction === null &&
+                        round?.plannedNumber !== selectedExposure.numberValue
+                        ? "bg-accent text-on-accent clay-btn-yellow cursor-pointer"
+                        : "bg-surface-container-highest text-on-surface-variant border border-outline-variant/70 opacity-65 cursor-not-allowed",
+                    )}
+                  >
+                    <Sparkles className="size-4" aria-hidden="true" />
+                    <span>
+                      {busyAction === "pick"
+                        ? "Saving..."
+                        : phase === "FINALIZED"
+                          ? "Wait for the next round"
+                          : round?.plannedNumber === selectedExposure.numberValue
+                            ? `${selectedExposure.numberValue} is set to win`
+                            : `Make ${selectedExposure.numberValue} the winner`}
+                    </span>
+                  </button>
                 )}
               </div>
             )}
           </section>
 
+          {demoMode && (
           <section
             aria-label="Auto-Fallback Engine"
             className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col gap-4"
@@ -713,9 +698,7 @@ export function ResultControlPanel({
             </div>
 
             <p className="font-body text-body-md text-on-surface-variant leading-relaxed">
-              If no manual result is declared before{" "}
-              <strong className="font-mono text-on-surface">00:00</strong>, the
-              engine automatically selects a house-safe winning number.
+              If you don&apos;t pick a number in time, this strategy picks one.
             </p>
 
             <div className="flex flex-col gap-1.5">
@@ -757,6 +740,7 @@ export function ResultControlPanel({
               </span>
             </div>
           </section>
+          )}
         </aside>
       </div>
 

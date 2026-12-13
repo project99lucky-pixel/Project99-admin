@@ -144,7 +144,7 @@ export type FallbackStrategy =
   | "lowest_payout";
 
 export type RoundControlPhase =
-  | "BETTING_OPEN_LOCKED"
+  | "BETTING_OPEN"
   | "FINAL_COUNTDOWN"
   | "FINALIZED";
 
@@ -161,9 +161,10 @@ export interface ResultControlRound {
   opensAt: string;
   closesAt: string;
   serverTime: string;
-  secondsRemaining: number;
-  unlockWindowSeconds: number;
-  canDeclare: boolean;
+  bettingClosesAt: string;
+  resultAt: string;
+  canPick: boolean;
+  plannedNumber: number | null;
   winningNumber: number | null;
   declarationMode: string | null;
   declaredAt: string | null;
@@ -183,6 +184,7 @@ export interface RoundResultHistoryItem {
 }
 
 export interface ResultControlSnapshot {
+  demoMode: boolean;
   games: ResultControlGame[];
   selectedGame: ResultControlGame | null;
   round: ResultControlRound | null;
