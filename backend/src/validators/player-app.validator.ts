@@ -23,4 +23,15 @@ export const placeBetSchema = z
     message: "Pick a number or a button to bet on",
   });
 
+/** The most a player can ask for at once. The admin can still add any amount. */
+export const CREDIT_REQUEST_MAX = 100_000;
+
+export const creditRequestSchema = z.object({
+  amountInr: z
+    .number()
+    .int("Ask for a whole rupee amount")
+    .min(10, "Ask for at least ₹10")
+    .max(CREDIT_REQUEST_MAX, "You can ask for up to ₹1,00,000 at a time"),
+});
+
 export type PlaceBetInput = z.infer<typeof placeBetSchema>;

@@ -2,9 +2,11 @@ import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   admins,
+  creditRequests,
   players,
   playerSessions,
   type AdminRecord,
+  type CreditRequestRecord,
   type PlayerRecord,
 } from "../db/schema/index.js";
 import type { PublicAdminProfile } from "../types/express.js";
@@ -35,8 +37,20 @@ export interface AssignableAdminDTO {
   walletBalanceInr: number;
 }
 
+/** A player waiting for an answer to "add this to my wallet". */
+export interface PendingCreditRequestDTO {
+  id: string;
+  playerId: string;
+  playerCode: string;
+  playerName: string;
+  assignedAdminName: string;
+  amountInr: number;
+  requestedAt: string;
+}
+
 export interface PlayersSnapshotDTO {
   players: ManagedPlayerDTO[];
+  creditRequests: PendingCreditRequestDTO[];
   assignableAdmins: AssignableAdminDTO[];
   summary: {
     totalPlayers: number;
@@ -75,6 +89,25 @@ export interface PlayersRepository {
     | { ok: true; player: PlayerRecord }
     | { ok: false; reason: "INSUFFICIENT_ADMIN_WALLET" | "NOT_FOUND" }
   >;
+  /** Oldest first. */
+  listPendingCreditRequests(): Promise<CreditRequestRecord[]>;
+  findCreditRequestById(id: string): Promise<CreditRequestRecord | null>;
+  /** Marks the request ADDED and credits the wallet, both or neither. Only ever works once per request. */
+  approveCreditRequest(input: {
+    requestId: string;
+    adminId: string;
+    deductFromAdminId: string | null;
+    now: Date;
+  }): Promise<
+    | { ok: true }
+    | { ok: false; reason: "INSUFFICIENT_ADMIN_WALLET" | "ALREADY_ANSWERED" }
+  >;
+  /** False when it was already answered or cancelled. */
+  declineCreditRequest(
+    requestId: string,
+    adminId: string,
+    now: Date,
+  ): Promise<boolean>;
   updatePasswordHash(
     playerId: string,
     passwordHash: string,
@@ -85,6 +118,28 @@ export interface PlayersRepository {
     isActive: boolean,
     now: Date,
   ): Promise<PlayerRecord | null>;
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Takes the amount off a Regional Admin's wallet. False, with nothing changed, if it doesn't hold enough. */
+async function deductFromAdmin(
+  tx: Tx,
+  adminId: string,
+  amountInr: number,
+  now: Date,
+): Promise<boolean> {
+  const [deducted] = await tx
+    .update(admins)
+    .set({
+      walletBalanceInr: sql`${admins.walletBalanceInr} - ${amountInr}`,
+      updatedAt: now,
+    })
+    .where(
+      and(eq(admins.id, adminId), gte(admins.walletBalanceInr, amountInr)),
+    )
+    .returning({ id: admins.id });
+  return Boolean(deducted);
 }
 
 export const drizzlePlayersRepository: PlayersRepository = {
@@ -222,6 +277,81 @@ export const drizzlePlayersRepository: PlayersRepository = {
     });
   },
 
+  async listPendingCreditRequests() {
+    return db
+      .select()
+      .from(creditRequests)
+      .where(eq(creditRequests.status, "PENDING"))
+      .orderBy(asc(creditRequests.requestedAt));
+  },
+
+  async findCreditRequestById(id) {
+    const [request] = await db
+      .select()
+      .from(creditRequests)
+      .where(eq(creditRequests.id, id))
+      .limit(1);
+    return request ?? null;
+  },
+
+  async approveCreditRequest(input) {
+    return db.transaction(async (tx) => {
+      // held until the wallet is credited: a second click or admin waits here, then finds it answered
+      const [request] = await tx
+        .select()
+        .from(creditRequests)
+        .where(eq(creditRequests.id, input.requestId))
+        .for("update");
+      if (request?.status !== "PENDING") {
+        return { ok: false as const, reason: "ALREADY_ANSWERED" as const };
+      }
+      if (
+        input.deductFromAdminId &&
+        !(await deductFromAdmin(
+          tx,
+          input.deductFromAdminId,
+          request.amountInr,
+          input.now,
+        ))
+      ) {
+        return {
+          ok: false as const,
+          reason: "INSUFFICIENT_ADMIN_WALLET" as const,
+        };
+      }
+      await tx
+        .update(players)
+        .set({
+          walletBalanceInr: sql`${players.walletBalanceInr} + ${request.amountInr}`,
+          updatedAt: input.now,
+        })
+        .where(eq(players.id, request.playerId));
+      await tx
+        .update(creditRequests)
+        .set({
+          status: "ADDED",
+          decidedAt: input.now,
+          decidedByAdminId: input.adminId,
+        })
+        .where(eq(creditRequests.id, request.id));
+      return { ok: true as const };
+    });
+  },
+
+  async declineCreditRequest(requestId, adminId, now) {
+    const [declined] = await db
+      .update(creditRequests)
+      .set({ status: "DECLINED", decidedAt: now, decidedByAdminId: adminId })
+      .where(
+        and(
+          eq(creditRequests.id, requestId),
+          eq(creditRequests.status, "PENDING"),
+        ),
+      )
+      .returning({ id: creditRequests.id });
+    return Boolean(declined);
+  },
+
   /** Also signs the player out everywhere: whoever knew the old password has to sign in again. */
   async updatePasswordHash(playerId, passwordHash, now) {
     return db.transaction(async (tx) => {
@@ -291,9 +421,10 @@ export function createPlayersService(
     actorId: string,
     actor: PublicAdminProfile,
   ): Promise<PlayersSnapshotDTO> {
-    const [allPlayers, allActiveAdmins] = await Promise.all([
+    const [allPlayers, allActiveAdmins, pendingRequests] = await Promise.all([
       repo.listPlayers(),
       repo.listActiveAdmins(),
+      repo.listPendingCreditRequests(),
     ]);
 
     const visiblePlayers =
@@ -317,6 +448,23 @@ export function createPlayersService(
     }));
 
     const playerDTOs = visiblePlayers.map(toPlayerDTO);
+    const playerById = new Map(playerDTOs.map((p) => [p.id, p]));
+    const pendingDTOs = pendingRequests.flatMap((r) => {
+      const player = playerById.get(r.playerId); // missing = another admin's player
+      return player
+        ? [
+            {
+              id: r.id,
+              playerId: player.id,
+              playerCode: player.playerCode,
+              playerName: player.name,
+              assignedAdminName: player.assignedAdminName,
+              amountInr: r.amountInr,
+              requestedAt: r.requestedAt.toISOString(),
+            },
+          ]
+        : [];
+    });
     const activeCount = playerDTOs.filter((p) => p.isActive).length;
     const totalPlayerWalletInr = playerDTOs.reduce(
       (sum, p) => sum + p.walletBalanceInr,
@@ -325,6 +473,7 @@ export function createPlayersService(
 
     return {
       players: playerDTOs,
+      creditRequests: pendingDTOs,
       assignableAdmins,
       summary: {
         totalPlayers: playerDTOs.length,
@@ -458,6 +607,67 @@ export function createPlayersService(
 
       const data = await buildSnapshot(actorId, actor);
       return { ok: true, data };
+    },
+
+    /** Answers a player's request: adds the amount they asked for, or declines it. */
+    async answerCreditRequest(
+      requestId: string,
+      approve: boolean,
+      actorId: string,
+      actor: PublicAdminProfile,
+      now: Date = new Date(),
+    ): Promise<
+      | {
+          ok: true;
+          data: PlayersSnapshotDTO;
+          amountInr: number;
+          player: PlayerRecord;
+        }
+      | { ok: false; status: 403 | 404 | 409; message: string }
+    > {
+      const request = await repo.findCreditRequestById(requestId);
+      const player = request && (await repo.findPlayerById(request.playerId));
+      if (!request || !player) {
+        return { ok: false, status: 404, message: "Request not found." };
+      }
+      if (
+        actor.role !== "super" &&
+        !isPlayerAssignedToAdmin(player, actorId, actor.name)
+      ) {
+        return {
+          ok: false,
+          status: 403,
+          message: "You can only manage players assigned to your desk.",
+        };
+      }
+
+      const answered = {
+        ok: false as const,
+        status: 409 as const,
+        message: "This request was already answered or cancelled.",
+      };
+      if (approve) {
+        const outcome = await repo.approveCreditRequest({
+          requestId,
+          adminId: actorId,
+          deductFromAdminId: actor.role === "regional" ? actorId : null,
+          now,
+        });
+        if (!outcome.ok) {
+          if (outcome.reason === "ALREADY_ANSWERED") return answered;
+          return {
+            ok: false,
+            status: 409,
+            message:
+              "Insufficient Regional Admin wallet balance to credit this player.",
+          };
+        }
+      } else if (!(await repo.declineCreditRequest(requestId, actorId, now))) {
+        return answered;
+      }
+
+      const data = await buildSnapshot(actorId, actor);
+      return { ok: true, data, amountInr: request.amountInr, player };
     },
 
     async resetPassword(

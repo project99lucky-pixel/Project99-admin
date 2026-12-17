@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLiveRefresh } from "@/lib/live";
 import {
   AlertTriangle,
   Check,
@@ -11,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  answerCreditRequest,
   createManagedPlayer,
   creditPlayerWallet,
   listManagedPlayers,
@@ -20,9 +22,11 @@ import {
 import type {
   AdminProfile,
   ManagedPlayer,
+  PendingCreditRequest,
   PlayersSnapshot,
 } from "@/lib/types";
 import { cn, formatINR } from "@/lib/utils";
+import { CreditRequestsCard } from "./CreditRequestsCard";
 import {
   CreatePlayerModal,
   CreditPlayerModal,
@@ -31,6 +35,7 @@ import {
 
 interface PlayerManagementPanelProps {
   admin: AdminProfile;
+  onPendingCountChange?: (count: number) => void;
 }
 
 function getInitials(name: string): string {
@@ -40,9 +45,13 @@ function getInitials(name: string): string {
   return `${parts[0]![0]!}${parts[parts.length - 1]![0]!}`.toUpperCase();
 }
 
-export function PlayerManagementPanel({ admin }: PlayerManagementPanelProps) {
+export function PlayerManagementPanel({
+  admin,
+  onPendingCountChange,
+}: PlayerManagementPanelProps) {
   const [snapshot, setSnapshot] = useState<PlayersSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [requestBusyId, setRequestBusyId] = useState<string | null>(null);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     kind: "success" | "error";
@@ -78,12 +87,59 @@ export function PlayerManagementPanel({ admin }: PlayerManagementPanelProps) {
     setLoading(false);
   }, []);
 
+  // a player sent a credit request, or a wallet changed
+  useLiveRefresh(["players", "account"], () => {
+    void listManagedPlayers().then((res) => {
+      if (res.success && res.data) setSnapshot(res.data);
+    });
+  });
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadPlayers();
     }, 0);
-    return () => window.clearTimeout(timer);
+    // players send requests while this page is open
+    const interval = window.setInterval(() => {
+      void listManagedPlayers().then((res) => {
+        if (res.success && res.data) setSnapshot(res.data);
+      });
+    }, 15_000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+    };
   }, [loadPlayers]);
+
+  const pendingCount = snapshot?.creditRequests.length;
+  useEffect(() => {
+    if (pendingCount !== undefined) onPendingCountChange?.(pendingCount);
+  }, [pendingCount, onPendingCountChange]);
+
+  async function handleAnswerRequest(
+    request: PendingCreditRequest,
+    approve: boolean,
+  ) {
+    setRequestBusyId(request.id);
+    setFeedback(null);
+    const res = await answerCreditRequest(request.id, approve);
+    if (res.success && res.data) {
+      setSnapshot(res.data);
+      setFeedback({
+        kind: "success",
+        text: approve
+          ? `Added ${formatINR(request.amountInr)} to ${request.playerName}'s wallet.`
+          : `Declined ${request.playerName}'s request for ${formatINR(request.amountInr)}.`,
+      });
+    } else {
+      // it may have been answered elsewhere or cancelled: show what is really open
+      await loadPlayers();
+      setFeedback({
+        kind: "error",
+        text: res.message ?? "Unable to answer the request.",
+      });
+    }
+    setRequestBusyId(null);
+  }
 
   async function handleCreatePlayer(input: {
     playerCode: string;
@@ -296,6 +352,14 @@ export function PlayerManagementPanel({ admin }: PlayerManagementPanelProps) {
           <span>{feedback.text}</span>
         </div>
       )}
+
+      <CreditRequestsCard
+        requests={snapshot?.creditRequests ?? []}
+        busyId={requestBusyId}
+        onAnswer={(request, approve) =>
+          void handleAnswerRequest(request, approve)
+        }
+      />
 
       <section
         aria-label="Player directory"

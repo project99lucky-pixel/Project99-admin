@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 import type {
   AdminRecord,
   AdminSessionRecord,
+  CreditRequestRecord,
   PlayerRecord,
 } from "../src/db/schema/index.js";
 import { createAdminsService } from "../src/services/admins.service.js";
@@ -78,6 +79,7 @@ test("Player Management API supports creating players, scoping Regional Admin vi
   const adminRows = [superAdmin, regionalVikram, regionalPriya];
   const sessionRows: AdminSessionRecord[] = [];
   const playerRows: PlayerRecord[] = [];
+  const requestRows: CreditRequestRecord[] = [];
 
   const authRepo: AuthRepository = {
     async findAdminByUserId(userId) {
@@ -173,6 +175,38 @@ test("Player Management API supports creating players, scoping Regional Admin vi
       player.walletBalanceInr += input.amountInr;
       player.updatedAt = input.now;
       return { ok: true as const, player };
+    },
+    async listPendingCreditRequests() {
+      return requestRows.filter((r) => r.status === "PENDING");
+    },
+    async findCreditRequestById(id) {
+      return requestRows.find((r) => r.id === id) ?? null;
+    },
+    async approveCreditRequest(input) {
+      const request = requestRows.find((r) => r.id === input.requestId);
+      if (request?.status !== "PENDING") {
+        return { ok: false as const, reason: "ALREADY_ANSWERED" as const };
+      }
+      const credited = await playersRepo.creditWalletWithOptionalDeduction({
+        playerId: request.playerId,
+        amountInr: request.amountInr,
+        deductFromAdminId: input.deductFromAdminId,
+        now: input.now,
+      });
+      if (!credited.ok) {
+        return {
+          ok: false as const,
+          reason: "INSUFFICIENT_ADMIN_WALLET" as const,
+        };
+      }
+      request.status = "ADDED";
+      return { ok: true as const };
+    },
+    async declineCreditRequest(id) {
+      const request = requestRows.find((r) => r.id === id);
+      if (request?.status !== "PENDING") return false;
+      request.status = "DECLINED";
+      return true;
     },
     async updatePasswordHash(id, hash, nowTime) {
       const player = playerRows.find((p) => p.id === id);
@@ -370,6 +404,67 @@ test("Player Management API supports creating players, scoping Regional Admin vi
       );
       assert.equal(overCredit.status, 409);
       assert.equal(regionalVikram.walletBalanceInr, 6000);
+    },
+  );
+
+  await t.test(
+    "Credit requests: each desk sees and answers only its own, once, from its own wallet",
+    async () => {
+      const ask = (playerId: string, amountInr: number) => {
+        const row: CreditRequestRecord = {
+          id: crypto.randomUUID(),
+          playerId,
+          amountInr,
+          status: "PENDING",
+          requestedAt: new Date(),
+          decidedAt: null,
+          decidedByAdminId: null,
+        };
+        requestRows.push(row);
+        return row;
+      };
+      const answer = (id: string, verb: "approve" | "decline", cookie: string) =>
+        fetch(`${baseUrl}/api/players/credit-requests/${id}/${verb}`, {
+          method: "POST",
+          headers: { Cookie: cookie },
+        });
+      const wallet = (id: string) =>
+        playerRows.find((p) => p.id === id)!.walletBalanceInr;
+
+      const mine = ask(vikramPlayerId, 1000);
+      const others = ask(priyaPlayerId, 700);
+
+      const listRes = await fetch(`${baseUrl}/api/players`, {
+        headers: { Cookie: vikramCookie },
+      });
+      const list = (await listRes.json()) as { data: PlayersSnapshotDTO };
+      assert.deepEqual(
+        list.data.creditRequests.map((r) => r.id),
+        [mine.id],
+      );
+
+      assert.equal((await answer(others.id, "approve", vikramCookie)).status, 403);
+      assert.equal((await answer(others.id, "decline", vikramCookie)).status, 403);
+      assert.equal((await answer(mine.id, "approve", "")).status, 401);
+
+      const before = wallet(vikramPlayerId);
+      const ok = await answer(mine.id, "approve", vikramCookie);
+      assert.equal(ok.status, 200);
+      const okBody = (await ok.json()) as { data: PlayersSnapshotDTO };
+      assert.equal(okBody.data.creditRequests.length, 0);
+      assert.equal(wallet(vikramPlayerId), before + 1000);
+      assert.equal(regionalVikram.walletBalanceInr, 5000);
+
+      assert.equal((await answer(mine.id, "approve", vikramCookie)).status, 409);
+      assert.equal(wallet(vikramPlayerId), before + 1000);
+
+      const tooMuch = ask(vikramPlayerId, 50_000);
+      assert.equal((await answer(tooMuch.id, "approve", vikramCookie)).status, 409);
+      assert.equal(tooMuch.status, "PENDING");
+
+      const priyaBefore = wallet(priyaPlayerId);
+      assert.equal((await answer(others.id, "decline", superCookie)).status, 200);
+      assert.equal(wallet(priyaPlayerId), priyaBefore);
     },
   );
 });

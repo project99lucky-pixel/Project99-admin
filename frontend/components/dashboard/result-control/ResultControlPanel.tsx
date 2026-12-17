@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLiveRefresh } from "@/lib/live";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -120,13 +121,15 @@ export function ResultControlPanel({
 
     const pollInterval = window.setInterval(() => {
       void loadSnapshot(selectedGameId);
-    }, 2_000); // bets come in all the time
+    }, 10_000); // safety net: changes arrive over the live connection
 
     return () => {
       window.clearTimeout(initTimer);
       window.clearInterval(pollInterval);
     };
   }, [selectedGameId, loadSnapshot]);
+  // bets come in all the time: refresh the moment one does, or a round / result changes
+  useLiveRefresh(["bets", "games"], () => void loadSnapshot(selectedGameId));
 
   useEffect(() => {
     const tick = window.setInterval(() => {

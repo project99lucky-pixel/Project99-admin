@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLiveRefresh } from "@/lib/live";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import { getCommandCenterSnapshot } from "@/lib/command-center";
 import type { AdminProfile, CommandCenterSnapshot } from "@/lib/types";
@@ -42,6 +43,9 @@ export function LiveCommandCenter({
     },
     [],
   );
+
+  // stakes and rounds change live
+  useLiveRefresh(["bets", "games"], () => void loadSnapshot(selectedGameId, false));
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

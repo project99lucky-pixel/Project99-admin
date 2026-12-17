@@ -7,7 +7,7 @@
     "dev": "nodemon --watch src --ext ts --exec tsx src/server.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "tsx --test tests/auth.test.ts tests/platform.test.ts tests/command-center.test.ts tests/result-control.test.ts tests/results-winners.test.ts tests/withdrawals.test.ts tests/admins.test.ts tests/players.test.ts tests/coupons.test.ts tests/ledger.test.ts tests/game-engine.test.ts tests/round-engine.test.ts tests/game-rules.test.ts",
+    "test": "tsx --test tests/auth.test.ts tests/platform.test.ts tests/command-center.test.ts tests/result-control.test.ts tests/results-winners.test.ts tests/withdrawals.test.ts tests/admins.test.ts tests/players.test.ts tests/coupons.test.ts tests/ledger.test.ts tests/game-engine.test.ts tests/round-engine.test.ts tests/game-rules.test.ts tests/realtime.test.ts",
     "start": "node dist/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -30,6 +30,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "pg": "^8.23.1",
+    "ws": "^8.23.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -38,6 +39,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11",
     "nodemon": "^3.1.14",
     "tsx": "^4.23.15",

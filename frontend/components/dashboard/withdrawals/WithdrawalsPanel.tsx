@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLiveRefresh } from "@/lib/live";
 import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import {
   approveWithdrawalRequest,
@@ -161,6 +162,7 @@ export function WithdrawalsPanel({
       window.clearInterval(pollInterval);
     };
   }, [statusFilter, loadSnapshot]);
+  useLiveRefresh(["withdrawals"], () => void loadSnapshot(statusFilter));
 
   async function handleApprove(item: WithdrawalQueueItem) {
     setApprovingId(item.id);

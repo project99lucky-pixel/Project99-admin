@@ -19,16 +19,15 @@ import { createPublicRouter } from "./routes/public.routes.js";
 import { createResultControlRouter } from "./routes/result-control.routes.js";
 import { createResultsWinnersRouter } from "./routes/results-winners.routes.js";
 import { createWithdrawalsRouter } from "./routes/withdrawals.routes.js";
+import { emitLive, topicsForWrite } from "./realtime/events.js";
+import { liveGames } from "./realtime/games-cache.js";
 import { createAdminsService, type AdminsService } from "./services/admins.service.js";
 import { createAuthService, type AuthService } from "./services/auth.service.js";
 import {
   createPlayersService,
   type PlayersService,
 } from "./services/players.service.js";
-import {
-  createPublicGamesService,
-  type PublicGamesService,
-} from "./services/public-games.service.js";
+import type { PublicGamesService } from "./services/public-games.service.js";
 import {
   createCommandCenterService,
   type CommandCenterService,
@@ -77,13 +76,27 @@ export function createApp(
   ledgerService: LedgerService = createLedgerService(),
   gameEngineService: GameEngineService = createGameEngineService(),
   enableLiveAuditHooks = false,
-  publicGamesService: PublicGamesService = createPublicGamesService(),
+  // the shared, cached snapshot (realtime/games-cache.ts); tests can pass their own
+  publicGamesService: Pick<PublicGamesService, "getGames"> = liveGames,
 ) {
   const app = express();
 
   if (env.trustProxy) {
     app.set("trust proxy", env.trustProxy);
   }
+
+  // Every successful write tells the live connection what changed (realtime/), so phones and the panel
+  // update at once instead of at their next poll.
+  app.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+      res.on("finish", () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          for (const topic of topicsForWrite(req.originalUrl)) emitLive(topic);
+        }
+      });
+    }
+    next();
+  });
 
   // The player app's endpoints. Mounted before the admin CORS policy below, as they have
   // their own (any origin, no cookies).

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLiveRefresh } from "@/lib/live";
 import { Dices, ShieldCheck, Target } from "lucide-react";
 import {
   getResultsWinnersSnapshot,
@@ -135,6 +136,8 @@ export function ResultsWinnersPanel({
       window.clearInterval(pollInterval);
     };
   }, [selectedGameFilter, loadSnapshot]);
+  // a result was announced or a round changed
+  useLiveRefresh(["games"], () => void loadSnapshot(selectedGameFilter));
 
   useEffect(() => {
     const tick = window.setInterval(() => {

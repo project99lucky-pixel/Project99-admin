@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import type { PlayersService } from "../services/players.service.js";
+import { queueLedgerAndAudit } from "../utils/audit-hook.js";
 import {
   createPlayerSchema,
   creditPlayerWalletSchema,
@@ -11,7 +12,86 @@ import {
 const uuidParamSchema = z.string().uuid("Valid player ID is required.");
 
 export function createPlayersController(service: PlayersService) {
+  const answerCreditRequest =
+    (approve: boolean) =>
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        if (!req.admin || !req.authSession?.adminId) {
+          res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+          return;
+        }
+
+        const parsedId = z.string().uuid().safeParse(req.params["id"]);
+        if (!parsedId.success) {
+          res.status(400).json({
+            success: false,
+            message: "Valid request ID is required.",
+          });
+          return;
+        }
+
+        const result = await service.answerCreditRequest(
+          parsedId.data,
+          approve,
+          req.authSession.adminId,
+          req.admin,
+        );
+        if (!result.ok) {
+          res.status(result.status).json({
+            success: false,
+            message: result.message,
+          });
+          return;
+        }
+
+        const { player, amountInr } = result;
+        const amount = `₹${amountInr.toLocaleString("en-IN")}`;
+        const who = `${player.name} (${player.playerCode})`;
+        queueLedgerAndAudit(res, {
+          auditEntry: {
+            action: approve
+              ? "PLAYER_CREDIT_REQUEST_ADDED"
+              : "PLAYER_CREDIT_REQUEST_DECLINED",
+            message: approve
+              ? `Added ${amount} to ${who} on their request`
+              : `Declined ${who}'s request for ${amount}`,
+            actorAdminId: req.authSession.adminId,
+            actorName: req.admin.name,
+            scopeAdminName: player.assignedAdminName,
+          },
+          ...(approve
+            ? {
+                ledgerEntries: [
+                  {
+                    scopeAdminId: req.authSession.adminId, // whose wallet it came from
+                    scopeAdminName: req.admin.name,
+                    category: "Player Wallet Credit",
+                    counterparty: who,
+                    direction: "OUT" as const,
+                    amountInr,
+                  },
+                ],
+              }
+            : {}),
+        });
+
+        res.status(200).json({
+          success: true,
+          message: approve ? "Player wallet credited." : "Request declined.",
+          data: result.data,
+        });
+      } catch (err) {
+        next(err);
+      }
+    };
+
   return {
+    approveCreditRequest: answerCreditRequest(true),
+    declineCreditRequest: answerCreditRequest(false),
+
     listPlayers: async (
       req: Request,
       res: Response,

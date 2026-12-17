@@ -10,7 +10,7 @@ import {
  * and no private data, and the native app sends no Origin at all (the Expo web build does).
  */
 export function createPublicRouter(
-  service: PublicGamesService = createPublicGamesService(),
+  service: Pick<PublicGamesService, "getGames"> = createPublicGamesService(),
 ): Router {
   const router = Router();
 

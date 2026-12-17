@@ -122,6 +122,8 @@ Neon PostgreSQL (Drizzle ORM)
 - `POST /api/players` provisions a player with `playerCode` (`User ID`), `name`, Argon2id `password_hash`, `assignedAdminId`, and `initialDepositInr` (deducted atomically from the Regional Admin's wallet when created by a Regional Admin).
 - `POST /api/players/:id/credit`, `POST /api/players/:id/reset-password`, and `PATCH /api/players/:id/status` (`Ban` / `Unban`) enforce ownership and Regional Admin wallet bounds.
 
+- **Wallet requests**: players ask for credit from the app (`GET`/`POST /api/player/credit-requests`, `POST /api/player/credit-requests/cancel`), one open request each. Pending ones come with `GET /api/players` as `creditRequests`, scoped like the players. `POST /api/players/credit-requests/:id/approve` credits the wallet once (deducted from a Regional Admin's own wallet); `/decline` changes no money. Both write the audit log.
+
 ### 4.8 Coupons Hub (`/api/coupons/*`)
 - `GET /api/coupons?status=...&q=...` computes summary KPIs (`totalCount`, `activeCount`, `redeemedCount`, `activeUnredeemedValueInr`, `redeemedVolumeInr`) and eligible redemption recipients.
 - `POST /api/coupons` creates an `ACTIVE` single-use voucher (`Admin` or `Player` tier for Super Admin; `Player` tier with atomic wallet deduction for Regional Admin).
@@ -149,6 +151,7 @@ Neon PostgreSQL (Drizzle ORM)
 - **Platform (`schema/platform.ts`)**: `platform_settings`
 - **Games & Draws (`schema/command-center.ts`)**: `games` (includes `fallback_strategy`, `countdown_window_seconds`, `min_bet_inr`, `max_bet_inr`, `lots_per_round`, `is_paused`), `draw_rounds`, `round_number_stakes`, `game_cashflow_buckets`, `round_winners`
 - **Players & Withdrawals (`schema/withdrawals.ts`)**: `players` (includes `password_hash`, `lifetime_bet_inr`, `lifetime_won_inr`, `assigned_admin_id`), `withdrawal_requests`
+- **Wallet requests (`schema/credit-requests.ts`)**: `credit_requests` (migration `0013`)
 - **Coupons (`schema/coupons.ts`)**: `coupons`
 - **Audit & Finance (`schema/ledger.ts`)**: `ledger_transactions`, `audit_logs`
 

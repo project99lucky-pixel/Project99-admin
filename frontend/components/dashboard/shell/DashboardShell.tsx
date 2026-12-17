@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLiveRefresh } from "@/lib/live";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { AdminManagementPanel } from "@/components/dashboard/admins/AdminManagementPanel";
 import { LiveCommandCenter } from "@/components/dashboard/command-center/LiveCommandCenter";
@@ -12,6 +13,7 @@ import { ResultControlPanel } from "@/components/dashboard/result-control/Result
 import { ResultsWinnersPanel } from "@/components/dashboard/results-winners/ResultsWinnersPanel";
 import { WithdrawalsPanel } from "@/components/dashboard/withdrawals/WithdrawalsPanel";
 import { getPlatformStatus } from "@/lib/platform";
+import { listManagedPlayers } from "@/lib/players";
 import { getWithdrawalsSnapshot } from "@/lib/withdrawals";
 import type { AdminProfile, PlatformStatus } from "@/lib/types";
 import { DashboardHeader } from "./DashboardHeader";
@@ -47,6 +49,10 @@ export function DashboardShell({
   const [platform, setPlatform] = useState<PlatformStatus | null>(null);
   const [platformError, setPlatformError] = useState<string | null>(null);
   const [pendingWithdrawalsCount, setPendingWithdrawalsCount] = useState(0);
+  const [pendingCreditCount, setPendingCreditCount] = useState(0);
+  // the platform status, withdrawals or credit requests changed on the server: reload the header's figures
+  const [liveTick, setLiveTick] = useState(0);
+  useLiveRefresh(["games", "players", "withdrawals"], () => setLiveTick((n) => n + 1));
 
   useEffect(() => {
     let cancelled = false;
@@ -70,18 +76,27 @@ export function DashboardShell({
       }
     }
 
+    async function loadPendingCreditRequests() {
+      const result = await listManagedPlayers();
+      if (!cancelled && result.success && result.data) {
+        setPendingCreditCount(result.data.creditRequests.length);
+      }
+    }
+
     void loadPlatformStatus();
     void loadPendingWithdrawals();
+    void loadPendingCreditRequests();
     const intervalId = window.setInterval(() => {
       void loadPlatformStatus();
       void loadPendingWithdrawals();
+      void loadPendingCreditRequests();
     }, 60_000);
 
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [admin.role]);
+  }, [admin.role, liveTick]);
 
   function handleSelectSection(next: DashboardSectionId) {
     const targetNav = DASHBOARD_NAV_ITEMS.find((item) => item.id === next);
@@ -116,7 +131,10 @@ export function DashboardShell({
         <DashboardSidebar
           admin={admin}
           activeSection={effectiveSection}
-          pendingWithdrawalsCount={pendingWithdrawalsCount}
+          pendingCounts={{
+            withdrawals: pendingWithdrawalsCount,
+            "player-management": pendingCreditCount,
+          }}
           collapsed={sidebarCollapsed}
           mobileOpen={mobileNavOpen}
           signingOut={signingOut}
@@ -165,7 +183,10 @@ export function DashboardShell({
             ) : effectiveSection === "admin-management" ? (
               <AdminManagementPanel admin={admin} />
             ) : effectiveSection === "player-management" ? (
-              <PlayerManagementPanel admin={admin} />
+              <PlayerManagementPanel
+                admin={admin}
+                onPendingCountChange={setPendingCreditCount}
+              />
             ) : effectiveSection === "coupons-hub" ? (
               <CouponsHubPanel admin={admin} />
             ) : effectiveSection === "ledger-audit" ? (

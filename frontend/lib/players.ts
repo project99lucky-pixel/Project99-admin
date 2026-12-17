@@ -82,6 +82,14 @@ export function creditPlayerWallet(id: string, amountInr: number) {
   );
 }
 
+export function answerCreditRequest(id: string, approve: boolean) {
+  return requestPlayers(
+    `/api/players/credit-requests/${encodeURIComponent(id)}/${approve ? "approve" : "decline"}`,
+    { method: "POST" },
+    "Failed to answer the request.",
+  );
+}
+
 export function resetManagedPlayerPassword(id: string, newPassword: string) {
   return requestPlayers(
     `/api/players/${encodeURIComponent(id)}/reset-password`,

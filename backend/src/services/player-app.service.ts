@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
+  creditRequests,
   drawRounds,
   games,
   playerBets,
@@ -29,6 +30,7 @@ import {
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const BETS_LISTED = 200;
+const CREDIT_REQUESTS_LISTED = 10;
 
 export interface PlayerAccountDTO {
   playerId: string;
@@ -47,6 +49,13 @@ export interface PlayerBetDTO {
   /** null while the round is still running */
   payoutInr: number | null;
   winningNumber: number | null;
+}
+
+export interface CreditRequestDTO {
+  id: string;
+  amountInr: number;
+  status: "PENDING" | "ADDED" | "DECLINED" | "CANCELLED";
+  requestedAt: string;
 }
 
 type Failure = { ok: false; status: 400 | 401 | 404 | 409; message: string };
@@ -316,6 +325,66 @@ export function createPlayerAppService(
         }
         throw error;
       }
+    },
+
+    /** The player's latest requests for more in the wallet, newest first. */
+    async listCreditRequests(playerId: string): Promise<CreditRequestDTO[]> {
+      const rows = await db
+        .select()
+        .from(creditRequests)
+        .where(eq(creditRequests.playerId, playerId))
+        .orderBy(desc(creditRequests.requestedAt))
+        .limit(CREDIT_REQUESTS_LISTED);
+      return rows.map((r) => ({
+        id: r.id,
+        amountInr: r.amountInr,
+        status: r.status,
+        requestedAt: r.requestedAt.toISOString(),
+      }));
+    },
+
+    /** Asks the admin for more. One at a time; the wallet only changes if the admin approves it. */
+    async requestCredit(
+      playerId: string,
+      amountInr: number,
+    ): Promise<{ ok: true } | Failure> {
+      const [created] = await db
+        .insert(creditRequests)
+        .values({ playerId, amountInr })
+        .onConflictDoNothing()
+        .returning({ id: creditRequests.id });
+      if (!created) {
+        return {
+          ok: false,
+          status: 409,
+          message: "Your last request is still waiting for the admin",
+        };
+      }
+      return { ok: true };
+    },
+
+    /** Takes the player's open request back, unless the admin got to it first. */
+    async cancelCreditRequest(
+      playerId: string,
+    ): Promise<{ ok: true } | Failure> {
+      const [cancelled] = await db
+        .update(creditRequests)
+        .set({ status: "CANCELLED", decidedAt: new Date() })
+        .where(
+          and(
+            eq(creditRequests.playerId, playerId),
+            eq(creditRequests.status, "PENDING"),
+          ),
+        )
+        .returning({ id: creditRequests.id });
+      if (!cancelled) {
+        return {
+          ok: false,
+          status: 409,
+          message: "The admin has already answered this request",
+        };
+      }
+      return { ok: true };
     },
   };
 }

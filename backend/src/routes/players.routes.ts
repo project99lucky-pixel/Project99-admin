@@ -19,6 +19,8 @@ export function createPlayersRouter(
 
   router.get("/", controller.listPlayers);
   router.post("/", controller.createPlayer);
+  router.post("/credit-requests/:id/approve", controller.approveCreditRequest);
+  router.post("/credit-requests/:id/decline", controller.declineCreditRequest);
   router.post("/:id/credit", controller.creditWallet);
   router.post("/:id/reset-password", controller.resetPassword);
   router.patch("/:id/status", controller.updateStatus);

@@ -6,6 +6,7 @@ import {
   type PlayerAppService,
 } from "../services/player-app.service.js";
 import {
+  creditRequestSchema,
   placeBetSchema,
   playerLoginSchema,
 } from "../validators/player-app.validator.js";
@@ -113,6 +114,54 @@ export function createPlayerAppRouter(
       message: "Bet placed.",
       data: { balanceInr: r.balanceInr },
     });
+  });
+
+  // Asking the admin for more in the wallet
+  const creditRequestLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    keyGenerator: (_req, res) => res.locals["playerId"] as string,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: "Too many requests. Wait a few minutes and try again.",
+    },
+  });
+
+  router.get("/credit-requests", async (_req, res) => {
+    const requests = await service.listCreditRequests(
+      res.locals["playerId"] as string,
+    );
+    res.json({ success: true, message: "Requests loaded.", data: { requests } });
+  });
+
+  router.post("/credit-requests", creditRequestLimiter, async (req, res) => {
+    const parsed = creditRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      refuse(res, 400, parsed.error.issues[0]?.message ?? "Invalid amount");
+      return;
+    }
+    const r = await service.requestCredit(
+      res.locals["playerId"] as string,
+      parsed.data.amountInr,
+    );
+    if (!r.ok) {
+      refuse(res, r.status, r.message);
+      return;
+    }
+    res.status(201).json({ success: true, message: "Request sent.", data: {} });
+  });
+
+  router.post("/credit-requests/cancel", async (_req, res) => {
+    const r = await service.cancelCreditRequest(
+      res.locals["playerId"] as string,
+    );
+    if (!r.ok) {
+      refuse(res, r.status, r.message);
+      return;
+    }
+    res.json({ success: true, message: "Request cancelled.", data: {} });
   });
 
   return router;

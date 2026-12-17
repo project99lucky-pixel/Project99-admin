@@ -359,8 +359,20 @@ export interface AssignableAdmin {
   walletBalanceInr: number;
 }
 
+/** A player waiting for an answer to "add this to my wallet". */
+export interface PendingCreditRequest {
+  id: string;
+  playerId: string;
+  playerCode: string;
+  playerName: string;
+  assignedAdminName: string;
+  amountInr: number;
+  requestedAt: string;
+}
+
 export interface PlayersSnapshot {
   players: ManagedPlayer[];
+  creditRequests: PendingCreditRequest[];
   assignableAdmins: AssignableAdmin[];
   summary: {
     totalPlayers: number;
