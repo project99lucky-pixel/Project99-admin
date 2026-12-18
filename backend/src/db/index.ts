@@ -3,12 +3,14 @@ import { Pool } from "pg";
 import * as schema from "./schema/index.js";
 
 const connectionString = process.env.DATABASE_URL;
-// a Postgres on this machine (testing) has no certificate; every other host must present a valid one
+// a Postgres on this machine (testing) has no certificate; every other host must present a valid one,
+// unless the connection string opts out explicitly with ?sslmode=disable (e.g. a Coolify database without SSL)
 const isLocal = /@(localhost|127\.0\.0\.1)[:/]/.test(connectionString ?? "");
+const sslDisabled = /[?&]sslmode=disable(&|$)/i.test(connectionString ?? "");
 
 const pool = new Pool({
   connectionString,
-  ssl: isLocal ? false : { rejectUnauthorized: true },
+  ssl: isLocal || sslDisabled ? false : { rejectUnauthorized: true },
 });
 
 export const db = drizzle(pool, { schema });
