@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import LUCKY_SECONDARY_LOGO from "@/public/luckyzone247secondarylogo.jpeg";
 import {
   ChevronLeft,
   ChevronRight,
@@ -182,8 +184,17 @@ export function DashboardSidebar({
               href="/"
               className="flex items-center gap-3 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
             >
-              <span className="relative w-10 h-10 rounded-xl bg-accent text-on-accent clay-btn-yellow flex items-center justify-center font-display text-title-lg font-bold shrink-0">
-                247
+              <span className="relative w-10 h-10 aspect-square shrink-0">
+                <span className="block relative w-full h-full rounded-[24%] overflow-hidden shadow-md">
+                  <Image
+                    src={LUCKY_SECONDARY_LOGO}
+                    alt="LuckyZone247 emblem"
+                    fill
+                    sizes="40px"
+                    priority
+                    className="object-cover scale-[1.095]"
+                  />
+                </span>
                 <span
                   aria-hidden="true"
                   className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-primary border-2 border-surface-container-lowest"

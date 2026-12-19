@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -14,8 +15,8 @@ import {
   LogIn,
   ShieldCheck,
   ShieldHalf,
-  UserCog,
 } from "lucide-react";
+import LUCKY_MAIN_LOGO from "@/public/luckyzone247mainlogo.jpeg";
 import type { AdminRole } from "@/lib/types";
 import { loginAdmin } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -114,10 +115,14 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
                   <h2 className="font-display lg:font-headline text-[22px] leading-[28px] lg:text-headline-lg text-on-surface text-balance">
                     Operator sign in
                   </h2>
-                  <span className="hidden sm:inline-flex w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-accent-container border border-gold-border clay-badge items-center justify-center shrink-0">
-                    <UserCog
-                      className="size-5 text-accent"
-                      aria-hidden="true"
+                  <span className="relative inline-flex w-12 h-12 lg:w-14 lg:h-14 aspect-square rounded-[24%] overflow-hidden shadow-md shrink-0">
+                    <Image
+                      src={LUCKY_MAIN_LOGO}
+                      alt="Lucky Zone 247 emblem"
+                      fill
+                      sizes="56px"
+                      priority
+                      className="object-cover scale-[1.095]"
                     />
                   </span>
                 </div>
