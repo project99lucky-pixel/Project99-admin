@@ -164,7 +164,7 @@ export function CouponsHubPanel({ admin }: CouponsHubPanelProps) {
     return (
       <div className="flex flex-col gap-4">
         <div className="h-14 rounded-2xl glass-panel border border-outline-variant/60 animate-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
@@ -208,7 +208,7 @@ export function CouponsHubPanel({ admin }: CouponsHubPanelProps) {
 
       <section
         aria-label="Coupon metrics"
-        className="grid grid-cols-1 md:grid-cols-3 gap-4"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
       >
         <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col justify-between gap-2">
           <span className="font-label text-label-md text-on-surface-variant">
@@ -321,113 +321,212 @@ export function CouponsHubPanel({ admin }: CouponsHubPanelProps) {
             No matching coupons found.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[820px]">
-              <thead>
-                <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
-                  <th className="py-3.5 px-5 font-medium">Coupon Code</th>
-                  <th className="py-3.5 px-4 font-medium">Value</th>
-                  <th className="py-3.5 px-4 font-medium">Issued By</th>
-                  <th className="py-3.5 px-4 font-medium">Target Tier</th>
-                  <th className="py-3.5 px-4 font-medium">
-                    Status / Redeemed By
-                  </th>
-                  <th className="py-3.5 px-5 font-medium text-right">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
-                {visibleItems.map((item) => {
-                  const isCopied = copiedId === item.id;
-                  const canRedeem =
-                    item.status === "ACTIVE" &&
-                    (admin.role === "super" || item.targetTier === "Player");
-
-                  return (
-                    <tr
-                      key={item.id}
-                      className="hover:bg-surface-bright/40 transition-colors"
-                    >
-                      <td className="py-4 px-5 font-mono text-label-lg font-bold text-amber-700 dark:text-accent whitespace-nowrap">
-                        {item.code}
-                      </td>
-
-                      <td className="py-4 px-4 font-mono text-label-lg font-bold text-on-surface whitespace-nowrap tabular-nums">
-                        {formatINR(item.valueInr)}
-                      </td>
-
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <span className="text-on-surface">
-                          {item.issuedByName}
-                        </span>{" "}
-                        <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                          ({formatIstShortTime(item.issuedAt)})
+          <>
+            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
+              {visibleItems.map((item) => {
+                const isCopied = copiedId === item.id;
+                const canRedeem =
+                  item.status === "ACTIVE" &&
+                  (admin.role === "super" || item.targetTier === "Player");
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-outline-variant/75 bg-surface-container/50 p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-mono text-label-lg font-bold text-amber-700 dark:text-accent truncate">
+                          {item.code}
                         </span>
-                      </td>
+                        <span className="font-mono text-title-md font-bold text-on-surface tabular-nums">
+                          {formatINR(item.valueInr)}
+                        </span>
+                      </div>
 
-                      <td className="py-4 px-4 text-on-surface-variant whitespace-nowrap">
-                        {item.targetTier}
-                      </td>
+                      {item.status === "ACTIVE" ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-body text-[11px] font-semibold shrink-0">
+                          Active
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-outline-variant/80 bg-surface-container text-on-surface-variant font-mono text-[11px] shrink-0">
+                          {item.redeemedByCode ?? "Redeemed"}
+                        </span>
+                      )}
+                    </div>
 
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        {item.status === "ACTIVE" ? (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-body text-[11px] font-semibold">
-                            Active
+                    <div className="grid grid-cols-2 gap-2 text-label-md">
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Issued By
+                        </span>
+                        <span className="text-on-surface truncate block">
+                          {item.issuedByName}{" "}
+                          <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                            ({formatIstShortTime(item.issuedAt)})
                           </span>
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Target Tier
+                        </span>
+                        <span className="text-on-surface-variant">
+                          {item.targetTier}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-outline-variant/45 flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCode(item)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 text-on-surface font-body text-label-md font-semibold transition-all cursor-pointer"
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check
+                              className="size-3.5 text-emerald-500"
+                              aria-hidden="true"
+                            />
+                            <span>Copied</span>
+                          </>
                         ) : (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-outline-variant/80 bg-surface-container text-on-surface-variant font-mono text-[11px]">
-                            Redeemed by {item.redeemedByCode ?? "--"}
-                          </span>
+                          <>
+                            <Copy
+                              className="size-3.5 text-on-surface-variant"
+                              aria-hidden="true"
+                            />
+                            <span>Copy</span>
+                          </>
                         )}
-                      </td>
+                      </button>
 
-                      <td className="py-4 px-5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleCopyCode(item)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 text-on-surface font-body text-label-md font-semibold transition-all cursor-pointer"
-                          >
-                            {isCopied ? (
-                              <>
-                                <Check
-                                  className="size-3.5 text-emerald-500"
-                                  aria-hidden="true"
-                                />
-                                <span>Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy
-                                  className="size-3.5 text-on-surface-variant"
-                                  aria-hidden="true"
-                                />
-                                <span>Copy</span>
-                              </>
-                            )}
-                          </button>
+                      {canRedeem && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModalError(null);
+                            setRedeemTarget(item);
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-gold-border/70 bg-accent-container/45 hover:bg-accent-container text-amber-900 dark:text-accent font-body text-label-md font-semibold transition-all cursor-pointer"
+                        >
+                          Redeem
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
 
-                          {canRedeem && (
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[820px]">
+                <thead>
+                  <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
+                    <th className="py-3.5 px-5 font-medium">Coupon Code</th>
+                    <th className="py-3.5 px-4 font-medium">Value</th>
+                    <th className="py-3.5 px-4 font-medium">Issued By</th>
+                    <th className="py-3.5 px-4 font-medium">Target Tier</th>
+                    <th className="py-3.5 px-4 font-medium">
+                      Status / Redeemed By
+                    </th>
+                    <th className="py-3.5 px-5 font-medium text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
+                  {visibleItems.map((item) => {
+                    const isCopied = copiedId === item.id;
+                    const canRedeem =
+                      item.status === "ACTIVE" &&
+                      (admin.role === "super" || item.targetTier === "Player");
+
+                    return (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-surface-bright/40 transition-colors"
+                      >
+                        <td className="py-4 px-5 font-mono text-label-lg font-bold text-amber-700 dark:text-accent whitespace-nowrap">
+                          {item.code}
+                        </td>
+
+                        <td className="py-4 px-4 font-mono text-label-lg font-bold text-on-surface whitespace-nowrap tabular-nums">
+                          {formatINR(item.valueInr)}
+                        </td>
+
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <span className="text-on-surface">
+                            {item.issuedByName}
+                          </span>{" "}
+                          <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                            ({formatIstShortTime(item.issuedAt)})
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-4 text-on-surface-variant whitespace-nowrap">
+                          {item.targetTier}
+                        </td>
+
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          {item.status === "ACTIVE" ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-body text-[11px] font-semibold">
+                              Active
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-outline-variant/80 bg-surface-container text-on-surface-variant font-mono text-[11px]">
+                              Redeemed by {item.redeemedByCode ?? "--"}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-4 px-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => {
-                                setModalError(null);
-                                setRedeemTarget(item);
-                              }}
-                              className="px-3 py-1.5 rounded-lg border border-gold-border/70 bg-accent-container/45 hover:bg-accent-container text-amber-900 dark:text-accent font-body text-label-md font-semibold transition-all cursor-pointer"
+                              onClick={() => handleCopyCode(item)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 text-on-surface font-body text-label-md font-semibold transition-all cursor-pointer"
                             >
-                              Redeem
+                              {isCopied ? (
+                                <>
+                                  <Check
+                                    className="size-3.5 text-emerald-500"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy
+                                    className="size-3.5 text-on-surface-variant"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Copy</span>
+                                </>
+                              )}
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+
+                            {canRedeem && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setModalError(null);
+                                  setRedeemTarget(item);
+                                }}
+                                className="px-3 py-1.5 rounded-lg border border-gold-border/70 bg-accent-container/45 hover:bg-accent-container text-amber-900 dark:text-accent font-body text-label-md font-semibold transition-all cursor-pointer"
+                              >
+                                Redeem
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

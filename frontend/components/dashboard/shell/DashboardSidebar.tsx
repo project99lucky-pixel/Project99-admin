@@ -31,6 +31,7 @@ interface DashboardSidebarProps {
   signingOut: boolean;
   onSelectSection: (section: DashboardSectionId) => void;
   onToggleCollapse: () => void;
+  onOpenMobile: () => void;
   onCloseMobile: () => void;
   onSignOut: () => void;
 }
@@ -44,6 +45,7 @@ export function DashboardSidebar({
   signingOut,
   onSelectSection,
   onToggleCollapse,
+  onOpenMobile,
   onCloseMobile,
   onSignOut,
 }: DashboardSidebarProps) {
@@ -116,7 +118,7 @@ export function DashboardSidebar({
                 />
               )}
 
-              <span className="flex items-center gap-2.5 min-w-0">
+              <span className="relative flex items-center gap-2.5 min-w-0">
                 <span
                   className={cn(
                     "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors",
@@ -127,6 +129,14 @@ export function DashboardSidebar({
                 >
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
+                {isCompact && pending > 0 && (
+                  <span
+                    aria-label={`${pending} pending`}
+                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-on-accent font-mono text-[9px] leading-none font-bold flex items-center justify-center border border-surface-container-lowest tabular-nums"
+                  >
+                    {pending}
+                  </span>
+                )}
                 {!isCompact && (
                   <span
                     className={cn(
@@ -168,7 +178,11 @@ export function DashboardSidebar({
     );
   }
 
-  function renderSidebarContent(isCompact: boolean, showMobileClose: boolean) {
+  function renderSidebarContent(
+    isCompact: boolean,
+    showMobileClose: boolean,
+    isTabletRail = false,
+  ) {
     return (
       <div className="relative flex h-full flex-col justify-between overflow-hidden bg-gradient-to-b from-primary-container/25 via-transparent to-accent-container/10">
 
@@ -239,9 +253,14 @@ export function DashboardSidebar({
             <div className="flex justify-center pt-2.5">
               <button
                 type="button"
-                onClick={onToggleCollapse}
-                aria-label="Expand sidebar"
-                className="hidden lg:inline-flex w-8 h-8 rounded-lg glass-tile border border-outline-variant/70 items-center justify-center text-on-surface-variant hover:text-accent hover:border-gold-border/60 transition-colors cursor-pointer"
+                onClick={isTabletRail ? onOpenMobile : onToggleCollapse}
+                aria-label={
+                  isTabletRail ? "Open full navigation menu" : "Expand sidebar"
+                }
+                title={
+                  isTabletRail ? "Open full navigation menu" : "Expand sidebar"
+                }
+                className="inline-flex w-8 h-8 rounded-lg glass-tile border border-outline-variant/70 items-center justify-center text-on-surface-variant hover:text-accent hover:border-gold-border/60 transition-colors cursor-pointer"
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
               </button>
@@ -329,7 +348,7 @@ export function DashboardSidebar({
             type="button"
             onClick={onSignOut}
             disabled={signingOut}
-            title={isCompact ? "Sign Out / Switch Account" : undefined}
+            title={isCompact ? "Sign Out" : undefined}
             className={cn(
               "w-full inline-flex items-center justify-center gap-2 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80 hover:border-gold-border/70 hover:bg-surface-container-low/80 text-on-surface font-label text-label-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer",
               isCompact ? "p-2.5" : "px-3 py-2.5",
@@ -338,7 +357,7 @@ export function DashboardSidebar({
             <LogOut className="size-4 text-accent shrink-0" aria-hidden="true" />
             {!isCompact && (
               <span className="whitespace-nowrap">
-                {signingOut ? "Signing out..." : "Sign Out / Switch Account"}
+                {signingOut ? "Signing out..." : "Sign Out"}
               </span>
             )}
           </button>
@@ -362,6 +381,12 @@ export function DashboardSidebar({
 
   return (
     <>
+
+      <aside className="hidden md:flex lg:hidden md:shrink-0 md:sticky md:top-0 md:h-screen md:p-3 md:pr-0 md:w-[92px]">
+        <div className="w-full h-full rounded-2xl glass-panel border border-gold-border/45 overflow-hidden">
+          {renderSidebarContent(true, false, true)}
+        </div>
+      </aside>
 
       <aside
         className={cn(

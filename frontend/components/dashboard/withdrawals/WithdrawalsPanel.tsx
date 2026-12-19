@@ -267,7 +267,7 @@ export function WithdrawalsPanel({
     return (
       <div className="flex flex-col gap-4">
         <div className="h-14 rounded-2xl glass-panel border border-outline-variant/60 animate-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
@@ -298,7 +298,7 @@ export function WithdrawalsPanel({
 
       <section
         aria-label="Withdrawal summary metrics"
-        className="grid grid-cols-1 md:grid-cols-3 gap-4"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
       >
         <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col justify-between gap-2">
           <span className="font-label text-label-md text-on-surface-variant">
@@ -399,42 +399,27 @@ export function WithdrawalsPanel({
             No withdrawal requests in this status view.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[820px]">
-              <thead>
-                <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
-                  <th className="py-3.5 px-5 font-medium">Request ID</th>
-                  <th className="py-3.5 px-4 font-medium">Player &amp; Admin</th>
-                  <th className="py-3.5 px-4 font-medium">Amount</th>
-                  <th className="py-3.5 px-4 font-medium">Payout Channel</th>
-                  <th className="py-3.5 px-4 font-medium">Status</th>
-                  <th className="py-3.5 px-5 font-medium text-right">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
-                {items.map((item) => {
-                  const badge = getStatusBadge(item.status);
-                  const isApproving = approvingId === item.id;
-
-                  return (
-                    <tr
-                      key={item.id}
-                      className="hover:bg-surface-bright/40 transition-colors"
-                    >
-
-                      <td className="py-4 px-5 whitespace-nowrap">
-                        <div className="font-mono text-label-lg font-bold text-on-surface">
-                          {item.requestCode}
+          <>
+            <div className="divide-y divide-outline-variant/40 lg:hidden">
+              {items.map((item) => {
+                const badge = getStatusBadge(item.status);
+                const isApproving = approvingId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 sm:px-5 flex flex-col gap-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-label-lg font-bold text-on-surface">
+                            {item.requestCode}
+                          </span>
+                          <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                            {formatIstShortTime(item.requestedAt)}
+                          </span>
                         </div>
-                        <div className="font-mono text-[11px] text-on-surface-variant mt-0.5 tabular-nums">
-                          {formatIstShortTime(item.requestedAt)}
-                        </div>
-                      </td>
-
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-body-md">
                           <span className="font-semibold text-on-surface">
                             {item.player.name}
                           </span>
@@ -442,101 +427,253 @@ export function WithdrawalsPanel({
                             ({item.player.playerCode})
                           </span>
                         </div>
-                        <div className="font-body text-label-sm text-on-surface-variant mt-0.5">
-                          Admin: {item.player.assignedAdminName} &bull; Wallet:{" "}
+                      </div>
+
+                      <span
+                        className={cn(
+                          "inline-flex items-center px-2.5 py-1 rounded-full border font-body text-[11px] font-semibold shrink-0",
+                          badge.className,
+                        )}
+                      >
+                        {badge.label}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-label-md">
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Amount
+                        </span>
+                        <span className="font-mono text-label-lg font-bold text-on-surface tabular-nums">
+                          {formatINR(item.amountInr)}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Admin &amp; Wallet
+                        </span>
+                        <span className="text-label-sm text-on-surface-variant">
+                          {item.player.assignedAdminName} &bull;{" "}
                           <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                             {formatINR(item.player.walletBalanceInr)}
                           </span>
-                        </div>
-                      </td>
-
-                      <td className="py-4 px-4 font-mono text-label-lg font-bold text-on-surface tabular-nums whitespace-nowrap">
-                        {formatINR(item.amountInr)}
-                      </td>
-
-                      <td className="py-4 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
-                        {item.payoutMethod} &bull; {item.payoutDestination}
-                      </td>
-
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            "inline-flex items-center px-2.5 py-1 rounded-full border font-body text-[11px] font-semibold",
-                            badge.className,
-                          )}
-                        >
-                          {badge.label}
                         </span>
-                      </td>
+                      </div>
 
-                      <td className="py-4 px-5 text-right whitespace-nowrap">
-                        {item.status === "REQUESTED" && (
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={isApproving}
-                              onClick={() => void handleApprove(item)}
-                              className="px-3.5 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
-                            >
-                              {isApproving ? "Approving..." : "Approve"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isApproving}
-                              onClick={() => {
-                                setModalError(null);
-                                setRejectItem(item);
-                              }}
-                              className="px-3.5 py-1.5 rounded-lg border border-rose-500/45 bg-rose-500/15 hover:bg-rose-500/25 text-rose-800 dark:text-rose-300 font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        )}
+                      <div className="col-span-2 sm:col-span-1">
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Payout Channel
+                        </span>
+                        <span className="font-mono text-label-sm text-on-surface-variant break-all">
+                          {item.payoutMethod} &bull; {item.payoutDestination}
+                        </span>
+                      </div>
+                    </div>
 
-                        {item.status === "PENDING_VERIFICATION" && (
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setModalError(null);
-                                setVerifyItem(item);
-                              }}
-                              className="px-3.5 py-1.5 rounded-lg bg-accent text-on-accent clay-btn-yellow font-body text-label-md font-bold cursor-pointer"
-                            >
-                              Verify Code &amp; Deduct
-                            </button>
-                          </div>
-                        )}
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                      {item.status === "REQUESTED" && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isApproving}
+                            onClick={() => void handleApprove(item)}
+                            className="px-3.5 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
+                          >
+                            {isApproving ? "Approving..." : "Approve"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isApproving}
+                            onClick={() => {
+                              setModalError(null);
+                              setRejectItem(item);
+                            }}
+                            className="px-3.5 py-1.5 rounded-lg border border-rose-500/45 bg-rose-500/15 hover:bg-rose-500/25 text-rose-800 dark:text-rose-300 font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
+                          >
+                            Reject
+                          </button>
+                        </>
+                      )}
 
-                        {item.status === "COMPLETED" && (
-                          <span className="font-mono text-label-md text-on-surface-variant tabular-nums">
-                            Settled {formatIstShortTime(item.settledAt)}
+                      {item.status === "PENDING_VERIFICATION" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModalError(null);
+                            setVerifyItem(item);
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-accent text-on-accent clay-btn-yellow font-body text-label-md font-bold cursor-pointer"
+                        >
+                          Verify Code &amp; Deduct
+                        </button>
+                      )}
+
+                      {item.status === "COMPLETED" && (
+                        <span className="font-mono text-label-md text-on-surface-variant tabular-nums">
+                          Settled {formatIstShortTime(item.settledAt)}
+                        </span>
+                      )}
+
+                      {item.status === "REJECTED" && (
+                        <div className="flex flex-col items-end">
+                          <span className="font-mono text-label-md text-rose-700 dark:text-rose-400 tabular-nums">
+                            Rejected {formatIstShortTime(item.rejectedAt)}
                           </span>
-                        )}
-
-                        {item.status === "REJECTED" && (
-                          <div className="flex flex-col items-end">
-                            <span className="font-mono text-label-md text-rose-700 dark:text-rose-400 tabular-nums">
-                              Rejected {formatIstShortTime(item.rejectedAt)}
+                          {item.rejectionReason && (
+                            <span
+                              className="font-body text-[11px] text-on-surface-variant max-w-full truncate"
+                              title={item.rejectionReason}
+                            >
+                              {item.rejectionReason}
                             </span>
-                            {item.rejectionReason && (
-                              <span
-                                className="font-body text-[11px] text-on-surface-variant max-w-[200px] truncate"
-                                title={item.rejectionReason}
-                              >
-                                {item.rejectionReason}
-                              </span>
-                            )}
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[820px]">
+                <thead>
+                  <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
+                    <th className="py-3.5 px-5 font-medium">Request ID</th>
+                    <th className="py-3.5 px-4 font-medium">Player &amp; Admin</th>
+                    <th className="py-3.5 px-4 font-medium">Amount</th>
+                    <th className="py-3.5 px-4 font-medium">Payout Channel</th>
+                    <th className="py-3.5 px-4 font-medium">Status</th>
+                    <th className="py-3.5 px-5 font-medium text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
+                  {items.map((item) => {
+                    const badge = getStatusBadge(item.status);
+                    const isApproving = approvingId === item.id;
+
+                    return (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-surface-bright/40 transition-colors"
+                      >
+                        <td className="py-4 px-5 whitespace-nowrap">
+                          <div className="font-mono text-label-lg font-bold text-on-surface">
+                            {item.requestCode}
                           </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          <div className="font-mono text-[11px] text-on-surface-variant mt-0.5 tabular-nums">
+                            {formatIstShortTime(item.requestedAt)}
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-on-surface">
+                              {item.player.name}
+                            </span>
+                            <span className="font-mono text-[11px] text-on-surface-variant">
+                              ({item.player.playerCode})
+                            </span>
+                          </div>
+                          <div className="font-body text-label-sm text-on-surface-variant mt-0.5">
+                            Admin: {item.player.assignedAdminName} &bull; Wallet:{" "}
+                            <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                              {formatINR(item.player.walletBalanceInr)}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-4 font-mono text-label-lg font-bold text-on-surface tabular-nums whitespace-nowrap">
+                          {formatINR(item.amountInr)}
+                        </td>
+
+                        <td className="py-4 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
+                          {item.payoutMethod} &bull; {item.payoutDestination}
+                        </td>
+
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <span
+                            className={cn(
+                              "inline-flex items-center px-2.5 py-1 rounded-full border font-body text-[11px] font-semibold",
+                              badge.className,
+                            )}
+                          >
+                            {badge.label}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-5 text-right whitespace-nowrap">
+                          {item.status === "REQUESTED" && (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isApproving}
+                                onClick={() => void handleApprove(item)}
+                                className="px-3.5 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
+                              >
+                                {isApproving ? "Approving..." : "Approve"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isApproving}
+                                onClick={() => {
+                                  setModalError(null);
+                                  setRejectItem(item);
+                                }}
+                                className="px-3.5 py-1.5 rounded-lg border border-rose-500/45 bg-rose-500/15 hover:bg-rose-500/25 text-rose-800 dark:text-rose-300 font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          )}
+
+                          {item.status === "PENDING_VERIFICATION" && (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setModalError(null);
+                                  setVerifyItem(item);
+                                }}
+                                className="px-3.5 py-1.5 rounded-lg bg-accent text-on-accent clay-btn-yellow font-body text-label-md font-bold cursor-pointer"
+                              >
+                                Verify Code &amp; Deduct
+                              </button>
+                            </div>
+                          )}
+
+                          {item.status === "COMPLETED" && (
+                            <span className="font-mono text-label-md text-on-surface-variant tabular-nums">
+                              Settled {formatIstShortTime(item.settledAt)}
+                            </span>
+                          )}
+
+                          {item.status === "REJECTED" && (
+                            <div className="flex flex-col items-end">
+                              <span className="font-mono text-label-md text-rose-700 dark:text-rose-400 tabular-nums">
+                                Rejected {formatIstShortTime(item.rejectedAt)}
+                              </span>
+                              {item.rejectionReason && (
+                                <span
+                                  className="font-body text-[11px] text-on-surface-variant max-w-[200px] truncate"
+                                  title={item.rejectionReason}
+                                >
+                                  {item.rejectionReason}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

@@ -140,6 +140,7 @@ export function DashboardShell({
           signingOut={signingOut}
           onSelectSection={handleSelectSection}
           onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+          onOpenMobile={() => setMobileNavOpen(true)}
           onCloseMobile={() => setMobileNavOpen(false)}
           onSignOut={onSignOut}
         />

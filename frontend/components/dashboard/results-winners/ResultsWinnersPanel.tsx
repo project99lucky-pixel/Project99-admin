@@ -293,7 +293,7 @@ export function ResultsWinnersPanel({
           <div
             role="tablist"
             aria-label="Filter declared history by game"
-            className="inline-flex items-center p-1 rounded-xl border border-outline-variant/75 bg-surface-container/60 gap-1"
+            className="inline-flex flex-wrap items-center p-1 rounded-xl border border-outline-variant/75 bg-surface-container/60 gap-1"
           >
             <button
               type="button"
@@ -337,66 +337,133 @@ export function ResultsWinnersPanel({
             No declared rounds found for this selection.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[760px]">
-              <thead>
-                <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
-                  <th className="py-3.5 px-5 font-medium">Round ID</th>
-                  <th className="py-3.5 px-4 font-medium">Game</th>
-                  <th className="py-3.5 px-4 font-medium">Winning #</th>
-                  <th className="py-3.5 px-4 font-medium">Multiplier</th>
-                  <th className="py-3.5 px-4 font-medium">Total Winners</th>
-                  <th className="py-3.5 px-4 font-medium">Declared At</th>
-                  <th className="py-3.5 px-5 font-medium text-right">
-                    Details
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
-                {history.map((item) => (
-                  <tr
-                    key={item.roundId}
-                    className="hover:bg-surface-bright/40 transition-colors"
-                  >
-                    <td className="py-4 px-5 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
-                      #{item.roundCode}
-                    </td>
-                    <td className="py-4 px-4 font-semibold text-on-surface whitespace-nowrap">
-                      {item.gameName}
-                    </td>
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-accent-container/80 border border-gold-border/60 font-mono text-label-md font-bold text-amber-800 dark:text-accent tabular-nums">
+          <>
+            <div className="divide-y divide-outline-variant/40 lg:hidden">
+              {history.map((item) => (
+                <div
+                  key={item.roundId}
+                  className="p-4 sm:px-5 flex flex-col gap-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-accent-container/80 border border-gold-border/60 font-mono text-label-md font-bold text-amber-800 dark:text-accent tabular-nums shrink-0">
                         #{item.winningNumber}
                       </span>
-                    </td>
-                    <td className="py-4 px-4 font-mono text-on-surface-variant whitespace-nowrap tabular-nums">
-                      {item.payoutMultiplier}x
-                    </td>
-                    <td className="py-4 px-4 font-mono whitespace-nowrap tabular-nums">
-                      <span className="font-bold text-on-surface">
-                        {item.totalWinners}
-                      </span>{" "}
-                      <span className="text-on-surface-variant">
-                        ({formatINR(item.totalPayoutInr)})
+                      <span className="font-semibold text-on-surface truncate">
+                        {item.gameName}
                       </span>
-                    </td>
-                    <td className="py-4 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap tabular-nums">
-                      {formatIstTimestamp(item.declaredAt)}
-                    </td>
-                    <td className="py-4 px-5 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => void handleViewWinners(item.roundId)}
-                        className="px-3.5 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 hover:bg-surface-bright/70 font-body text-label-md font-semibold text-on-surface transition-all cursor-pointer"
-                      >
-                        View Winners
-                      </button>
-                    </td>
+                      <span className="font-mono text-label-sm text-on-surface-variant shrink-0">
+                        #{item.roundCode}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleViewWinners(item.roundId)}
+                      className="px-3.5 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 hover:bg-surface-bright/70 font-body text-label-md font-semibold text-on-surface transition-all cursor-pointer shrink-0"
+                    >
+                      View Winners
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-label-md">
+                    <div>
+                      <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                        Multiplier
+                      </span>
+                      <span className="font-mono text-on-surface-variant tabular-nums">
+                        {item.payoutMultiplier}x
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                        Winners
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        <strong className="text-on-surface">
+                          {item.totalWinners}
+                        </strong>{" "}
+                        <span className="text-on-surface-variant">
+                          ({formatINR(item.totalPayoutInr)})
+                        </span>
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                        Declared
+                      </span>
+                      <span className="font-mono text-label-sm text-on-surface-variant tabular-nums">
+                        {formatIstTimestamp(item.declaredAt)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[760px]">
+                <thead>
+                  <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
+                    <th className="py-3.5 px-5 font-medium">Round ID</th>
+                    <th className="py-3.5 px-4 font-medium">Game</th>
+                    <th className="py-3.5 px-4 font-medium">Winning #</th>
+                    <th className="py-3.5 px-4 font-medium">Multiplier</th>
+                    <th className="py-3.5 px-4 font-medium">Total Winners</th>
+                    <th className="py-3.5 px-4 font-medium">Declared At</th>
+                    <th className="py-3.5 px-5 font-medium text-right">
+                      Details
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
+                  {history.map((item) => (
+                    <tr
+                      key={item.roundId}
+                      className="hover:bg-surface-bright/40 transition-colors"
+                    >
+                      <td className="py-4 px-5 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
+                        #{item.roundCode}
+                      </td>
+                      <td className="py-4 px-4 font-semibold text-on-surface whitespace-nowrap">
+                        {item.gameName}
+                      </td>
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-accent-container/80 border border-gold-border/60 font-mono text-label-md font-bold text-amber-800 dark:text-accent tabular-nums">
+                          #{item.winningNumber}
+                        </span>
+                      </td>
+                      <td className="py-4 px-4 font-mono text-on-surface-variant whitespace-nowrap tabular-nums">
+                        {item.payoutMultiplier}x
+                      </td>
+                      <td className="py-4 px-4 font-mono whitespace-nowrap tabular-nums">
+                        <span className="font-bold text-on-surface">
+                          {item.totalWinners}
+                        </span>{" "}
+                        <span className="text-on-surface-variant">
+                          ({formatINR(item.totalPayoutInr)})
+                        </span>
+                      </td>
+                      <td className="py-4 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap tabular-nums">
+                        {formatIstTimestamp(item.declaredAt)}
+                      </td>
+                      <td className="py-4 px-5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => void handleViewWinners(item.roundId)}
+                          className="px-3.5 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 hover:bg-surface-bright/70 font-body text-label-md font-semibold text-on-surface transition-all cursor-pointer"
+                        >
+                          View Winners
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

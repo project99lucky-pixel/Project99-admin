@@ -554,7 +554,7 @@ export function ResultControlPanel({
           )}
         </section>
 
-        <aside className="xl:col-span-4 flex flex-col gap-4">
+        <aside className="xl:col-span-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-4 items-start">
 
           <section
             aria-label="Selected number"
