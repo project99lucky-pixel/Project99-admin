@@ -107,16 +107,10 @@ export function DashboardSidebar({
                 "group relative flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 font-label text-label-md transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary border",
                 isCompact && "justify-center px-2 py-2.5",
                 isActive
-                  ? "bg-gradient-to-r from-accent/20 via-primary-container/50 to-surface-container-low/60 border-gold-border/75 text-on-surface shadow-sm dark:shadow-[0_10px_24px_-10px_rgba(250,204,21,0.45)]"
+                  ? "bg-surface-container-high/70 dark:bg-surface-container/75 border-gold-border/75 text-on-surface shadow-sm"
                   : "border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low/70 hover:border-outline-variant/50",
               )}
             >
-              {isActive && !isCompact && (
-                <span
-                  aria-hidden="true"
-                  className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-accent"
-                />
-              )}
 
               <span className="relative flex items-center gap-2.5 min-w-0">
                 <span
