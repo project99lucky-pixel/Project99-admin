@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import {
@@ -18,6 +18,7 @@ import {
   areaShare,
   bettingClosesAt,
   hasAreas,
+  round2,
   type Area,
 } from "../utils/game-rules.js";
 import {
@@ -350,6 +351,120 @@ export function createPlayerAppService(
                 updatedAt: new Date(),
               },
             });
+          return updated?.walletBalanceInr ?? player.walletBalanceInr;
+        });
+        return { ok: true, balanceInr };
+      } catch (error) {
+        if (error instanceof BetRefused) {
+          return { ok: false, status: error.status, message: error.message };
+        }
+        throw error;
+      }
+    },
+
+    /**
+     * Takes bets off a round and their stakes back to the wallet, all or nothing, while betting on it is open. Safe to
+     * retry: a bet that is already gone is skipped.
+     */
+    async cancelBets(
+      playerId: string,
+      clientBetIds: string[],
+    ): Promise<{ ok: true; balanceInr: number } | Failure> {
+      try {
+        const balanceInr = await db.transaction(async (tx) => {
+          const mine = and(
+            eq(playerBets.playerId, playerId),
+            inArray(playerBets.clientBetId, clientBetIds),
+          );
+          const roundIds = (
+            await tx
+              .selectDistinct({ id: playerBets.roundId })
+              .from(playerBets)
+              .where(mine)
+          ).map((r) => r.id);
+          // held to the end, in the same order as placing a bet: the rounds can't be settled, nor the wallet change
+          const rounds = roundIds.length
+            ? await tx
+                .select({ round: drawRounds, game: games })
+                .from(drawRounds)
+                .innerJoin(games, eq(drawRounds.gameId, games.id))
+                .where(inArray(drawRounds.id, roundIds))
+                .orderBy(drawRounds.id)
+                .for("share", { of: drawRounds })
+            : [];
+          const [player] = await tx
+            .select()
+            .from(players)
+            .where(eq(players.id, playerId))
+            .for("update");
+          if (!player) throw new BetRefused(404, "Player not found");
+          for (const { round, game } of rounds) {
+            if (
+              round.status === "FINALIZED" ||
+              Date.now() >= bettingClosesAt(game, round).getTime()
+            ) {
+              throw new BetRefused(
+                409,
+                "Betting has closed: this bet can't be cancelled",
+              );
+            }
+          }
+
+          const gone = await tx.delete(playerBets).where(mine).returning();
+          if (gone.length === 0) return player.walletBalanceInr;
+
+          // off the round's totals, number by number
+          const off = new Map<
+            string,
+            { roundId: string; number: number; stake: number; count: number }
+          >();
+          for (const bet of gone) {
+            const numbers = bet.area
+              ? areaNumbers(bet.area as Area)
+              : [bet.numberValue as number];
+            const stake = bet.area ? areaShare(bet.amountInr) : bet.amountInr;
+            for (const number of numbers) {
+              const key = `${bet.roundId}:${number}`;
+              const sum = off.get(key) ?? {
+                roundId: bet.roundId,
+                number,
+                stake: 0,
+                count: 0,
+              };
+              sum.stake = round2(sum.stake + stake);
+              sum.count += 1;
+              off.set(key, sum);
+            }
+          }
+          for (const o of [...off.values()].sort(
+            (a, b) =>
+              a.roundId.localeCompare(b.roundId) || a.number - b.number,
+          )) {
+            await tx
+              .update(roundNumberStakes)
+              .set({
+                totalStakeInr: sql`${roundNumberStakes.totalStakeInr} - ${o.stake}`,
+                betCount: sql`${roundNumberStakes.betCount} - ${o.count}`,
+                updatedAt: new Date(),
+              })
+              .where(
+                and(
+                  eq(roundNumberStakes.roundId, o.roundId),
+                  eq(roundNumberStakes.numberValue, o.number),
+                ),
+              );
+          }
+
+          const refund = gone.reduce((sum, b) => sum + b.amountInr, 0);
+          const [updated] = await tx
+            .update(players)
+            .set({
+              walletBalanceInr: sql`${players.walletBalanceInr} + ${refund}`,
+              lifetimeBetInr: sql`${players.lifetimeBetInr} - ${refund}`,
+              updatedAt: new Date(),
+            })
+            .where(eq(players.id, playerId))
+            .returning();
           return updated?.walletBalanceInr ?? player.walletBalanceInr;
         });
         return { ok: true, balanceInr };

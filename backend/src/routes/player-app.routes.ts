@@ -6,6 +6,7 @@ import {
   type PlayerAppService,
 } from "../services/player-app.service.js";
 import {
+  cancelBetsSchema,
   cashOutSchema,
   creditRequestSchema,
   placeBetSchema,
@@ -113,6 +114,28 @@ export function createPlayerAppRouter(
     res.json({
       success: true,
       message: "Bet placed.",
+      data: { balanceInr: r.balanceInr },
+    });
+  });
+
+  // Taking bets back, while betting on their round is still open
+  router.post("/bets/cancel", async (req, res) => {
+    const parsed = cancelBetsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      refuse(res, 400, parsed.error.issues[0]?.message ?? "Invalid bet");
+      return;
+    }
+    const r = await service.cancelBets(
+      res.locals["playerId"] as string,
+      parsed.data.ids,
+    );
+    if (!r.ok) {
+      refuse(res, r.status, r.message);
+      return;
+    }
+    res.json({
+      success: true,
+      message: "Bet cancelled.",
       data: { balanceInr: r.balanceInr },
     });
   });

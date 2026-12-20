@@ -23,6 +23,11 @@ export const placeBetSchema = z
     message: "Pick a number or a button to bet on",
   });
 
+/** The app's own ids of the bets to take back (at most everything /me lists). */
+export const cancelBetsSchema = z.object({
+  ids: z.array(z.string().trim().min(8).max(64)).min(1, "No bet to cancel").max(200),
+});
+
 /** The most a player can ask for at once. The admin can still add any amount. */
 export const CREDIT_REQUEST_MAX = 100_000;
 

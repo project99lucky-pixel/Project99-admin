@@ -124,6 +124,7 @@ Neon PostgreSQL (Drizzle ORM)
 - `POST /api/players` provisions a player with `playerCode` (`User ID`), `name`, Argon2id `password_hash`, `assignedAdminId`, and `initialDepositInr` (deducted atomically from the Regional Admin's wallet when created by a Regional Admin).
 - `POST /api/players/:id/credit`, `POST /api/players/:id/reset-password`, and `PATCH /api/players/:id/status` (`Ban` / `Unban`) enforce ownership and Regional Admin wallet bounds.
 
+- **Cancelling bets**: `POST /api/player/bets/cancel` (`{ ids }`, the app's bet ids) deletes the bets, returns the stakes to the wallet and takes them off `round_number_stakes`, only while betting on their round is open.
 - **Wallet requests**: players ask for credit from the app (`GET`/`POST /api/player/credit-requests`, `POST /api/player/credit-requests/cancel`), one open request each. Pending ones come with `GET /api/players` as `creditRequests`, scoped like the players. `POST /api/players/credit-requests/:id/approve` credits the wallet once (deducted from a Regional Admin's own wallet); `/decline` changes no money. Both write the audit log.
 
 ### 4.8 Coupons Hub (`/api/coupons/*`)
