@@ -177,7 +177,8 @@ export const drizzleResultControlRepository: ResultControlRepository = {
       .where(
         and(eq(drawRounds.gameId, gameId), ne(drawRounds.status, "FINALIZED")),
       )
-      .orderBy(desc(drawRounds.roundNumber))
+      // two rounds can be open (the next one takes bets while this one shows its result): the earlier first
+      .orderBy(asc(drawRounds.roundNumber))
       .limit(1);
     if (activeRound) {
       return activeRound;
@@ -421,33 +422,22 @@ export function selectFallbackWinningNumber(
   const qualifyingSafe = exposure.filter((item) => item.houseNetInr >= 0);
   const candidates = qualifyingSafe.length > 0 ? qualifyingSafe : exposure;
 
+  // numbers that are equally good for the strategy share the draw: with no bets that is all of them
+  // (always taking the first one made every round without bets come out as 0)
+  let best = candidates;
+  const keepLowest = (cost: (item: NumberExposureDTO) => number) => {
+    const lowest = Math.min(...best.map(cost));
+    best = best.filter((item) => cost(item) === lowest);
+  };
   if (strategy === "highest_profit") {
-    return (
-      [...candidates].sort((a, b) => {
-        if (b.houseNetInr !== a.houseNetInr) {
-          return b.houseNetInr - a.houseNetInr;
-        }
-        if (a.potentialPayoutInr !== b.potentialPayoutInr) {
-          return a.potentialPayoutInr - b.potentialPayoutInr;
-        }
-        return a.numberValue - b.numberValue;
-      })[0] ?? null
-    );
+    keepLowest((item) => -item.houseNetInr);
+    keepLowest((item) => item.potentialPayoutInr);
+  } else if (strategy === "lowest_payout") {
+    keepLowest((item) => item.potentialPayoutInr);
+    keepLowest((item) => -item.houseNetInr);
   }
 
-  if (strategy === "lowest_payout") {
-    return (
-      [...candidates].sort((a, b) => {
-        if (a.potentialPayoutInr !== b.potentialPayoutInr) {
-          return a.potentialPayoutInr - b.potentialPayoutInr;
-        }
-        return b.houseNetInr - a.houseNetInr;
-      })[0] ?? null
-    );
-  }
-
-  const randomIdx = Math.floor(Math.random() * candidates.length);
-  return candidates[randomIdx] ?? candidates[0] ?? null;
+  return best[crypto.randomInt(best.length)] ?? null;
 }
 
 export function createResultControlService(

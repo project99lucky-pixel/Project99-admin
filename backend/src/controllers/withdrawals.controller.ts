@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import type { WithdrawalsService } from "../services/withdrawals.service.js";
+import { queueLedgerAndAudit } from "../utils/audit-hook.js";
 import {
   rejectWithdrawalSchema,
   verifyWithdrawalCodeSchema,
@@ -82,6 +83,73 @@ export function createWithdrawalsController(service: WithdrawalsService) {
           ...(result.devVerificationCode
             ? { devVerificationCode: result.devVerificationCode }
             : {}),
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    payRedeemCode: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ): Promise<void> => {
+      try {
+        if (!req.admin || !req.authSession?.adminId) {
+          res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+          return;
+        }
+
+        const parsedId = uuidParamSchema.safeParse(req.params["id"]);
+        if (!parsedId.success) {
+          res.status(400).json({
+            success: false,
+            message: parsedId.error.issues[0]?.message ?? "Invalid ID.",
+          });
+          return;
+        }
+
+        const result = await service.payRedeemCode(
+          parsedId.data,
+          req.authSession.adminId,
+        );
+        if (!result.ok) {
+          res.status(result.status).json({
+            success: false,
+            message: result.message,
+          });
+          return;
+        }
+
+        const { code, amountInr, player } = result.paid;
+        const who = `${player.name} (${player.playerCode})`;
+        queueLedgerAndAudit(res, {
+          auditEntry: {
+            action: "PLAYER_REDEEM_CODE_PAID",
+            message: `Paid ₹${amountInr.toLocaleString("en-IN")} to ${who} for code ${code}`,
+            actorAdminId: req.authSession.adminId,
+            actorName: req.admin.name,
+            scopeAdminName: player.assignedAdminName,
+          },
+          ledgerEntries: [
+            {
+              scopeAdminId: req.authSession.adminId,
+              scopeAdminName: req.admin.name,
+              category: "Player Cash Out",
+              counterparty: who,
+              direction: "OUT",
+              amountInr,
+            },
+          ],
+        });
+
+        res.status(200).json({
+          success: true,
+          message: "Redeem code paid.",
+          data: result.data,
         });
       } catch (err) {
         next(err);

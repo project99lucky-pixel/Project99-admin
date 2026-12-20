@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { env } from "../config/env.js";
 import { hashPassword } from "../utils/crypto.js";
 import { db, pool } from "./index.js";
+import { applyRoundTimings } from "./round-timings.js";
 import { admins, games, players } from "./schema/index.js";
 
 /**
@@ -21,23 +22,17 @@ const LIMITS = { minBetInr: 10, maxBetInr: 1000 }; // per bet; any number of bet
 async function run() {
   if (!env.demoMode) throw new Error("Set DEMO_MODE=true in .env first.");
 
-  // 1 min betting + 1 min result
+  await applyRoundTimings();
   await db
     .update(games)
     .set({
-      roundDurationSeconds: 120,
-      countdownWindowSeconds: 60,
-      resultDelaySeconds: 15,
       ...LIMITS,
     })
     .where(eq(games.id, "lucky-dice"));
-  // 1 min betting + 2 min result; 0 pays 40x
+  // 0 pays 40x
   await db
     .update(games)
     .set({
-      roundDurationSeconds: 180,
-      countdownWindowSeconds: 120,
-      resultDelaySeconds: 30,
       zeroPayoutMultiplier: 40,
       ...LIMITS,
     })

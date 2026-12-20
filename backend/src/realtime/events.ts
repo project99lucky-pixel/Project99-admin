@@ -33,6 +33,7 @@ export function topicsForWrite(path: string): LiveTopic[] {
   if (/^\/api\/(platform|game-engine|result-control)\b/.test(p)) return ["games", "bets", "account"];
   if (/^\/api\/player\/bets\b/.test(p)) return ["bets"];
   if (/^\/api\/player\/credit-requests\b/.test(p)) return ["players"];
+  if (/^\/api\/player\/cash-outs\b/.test(p)) return ["withdrawals", "players"];
   if (/^\/api\/withdrawals\b/.test(p)) return ["withdrawals", "account", "players"];
   if (/^\/api\/(players|coupons|admins)\b/.test(p)) return ["players", "account"];
   return [];

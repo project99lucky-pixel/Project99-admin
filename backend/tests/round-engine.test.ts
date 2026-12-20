@@ -78,8 +78,10 @@ function memoryRepo(game: GameRecord, rounds: DrawRoundRecord[]) {
     listActiveGames: async () => [game],
     findLatestRound: async (gameId) => {
       const mine = rounds.filter((r) => r.gameId === gameId).sort((a, b) => b.roundNumber - a.roundNumber);
-      return mine.find((r) => r.status !== "FINALIZED") ?? mine[0] ?? null;
+      return mine.findLast((r) => r.status !== "FINALIZED") ?? mine[0] ?? null;
     },
+    findNewestRound: async (gameId) =>
+      rounds.filter((r) => r.gameId === gameId).sort((a, b) => b.roundNumber - a.roundNumber)[0] ?? null,
     insertRound: async (input) => {
       if (rounds.some((r) => r.gameId === input.gameId && r.roundNumber === input.roundNumber)) return null;
       const round = makeRound({ ...input, id: crypto.randomUUID(), status: "LIVE" });
@@ -119,12 +121,34 @@ test("round engine opens the next round when the last one's time is up, back to 
   assert.equal(next.roundCode, "LD-20261212-08");
 });
 
-test("round engine waits while an announced result is still being shown", async () => {
-  const game = makeGame();
-  const rounds = [makeRound({ roundNumber: 7, status: "FINALIZED", winningNumber: 3, declaredAt: NOW })];
+test("round engine opens the next round for bets the moment betting closes, and only one ahead", async () => {
+  const game = makeGame({ roundDurationSeconds: 100, countdownWindowSeconds: 40, resultDelaySeconds: 15 });
+  const at = (s: number) => new Date(NOW.getTime() + s * 1000);
+  const rounds = [makeRound({ roundNumber: 7, opensAt: NOW, closesAt: at(100) })];
   const { repo, resultControl } = memoryRepo(game, rounds);
-  await createRoundEngine(repo, resultControl, platformWith({})).tick(NOW);
-  assert.equal(rounds.length, 1);
+  const engine = createRoundEngine(repo, resultControl, platformWith({}));
+
+  await engine.tick(at(59));
+  assert.equal(rounds.length, 1, "betting still open on round 7");
+  await engine.tick(at(61));
+  const next = rounds.find((r) => r.roundNumber === 8);
+  assert.ok(next, "round 8 takes bets while round 7 shows its result");
+  assert.equal(next.opensAt.getTime(), at(60).getTime());
+  assert.equal(next.closesAt.getTime(), at(200).getTime(), "a full round after round 7 ends");
+  assert.equal(rounds[0]?.status, "LIVE");
+  for (const s of [70, 99, 101, 130, 159]) await engine.tick(at(s));
+  assert.equal(rounds.length, 2, "round 9 waits until betting closes on round 8");
+  await engine.tick(at(160));
+  assert.equal(rounds.length, 3);
+});
+
+test("round engine never runs away when a game has no betting time", async () => {
+  const game = makeGame({ roundDurationSeconds: 60, countdownWindowSeconds: 60 });
+  const rounds = [makeRound({ roundNumber: 1, opensAt: NOW })];
+  const { repo, resultControl } = memoryRepo(game, rounds);
+  const engine = createRoundEngine(repo, resultControl, platformWith({}));
+  for (let i = 0; i < 20; i++) await engine.tick(new Date(NOW.getTime() + i * 100));
+  assert.ok(rounds.length <= 3, `${rounds.length} rounds`);
 });
 
 test("round engine announces a result at its time, before the round ends", async () => {
@@ -152,7 +176,7 @@ test("round engine auto-finalizes an overdue round, then opens the next", async 
 
 test("round engine leaves a running round alone", async () => {
   const game = makeGame();
-  const rounds = [makeRound({ roundNumber: 5 })];
+  const rounds = [makeRound({ roundNumber: 5, closesAt: new Date(NOW.getTime() + 90_000) })];
   const { repo, resultControl, autoFinalizedCount } = memoryRepo(game, rounds);
   await createRoundEngine(repo, resultControl, platformWith({})).tick(NOW);
 
@@ -182,7 +206,7 @@ test("public games feed never shows the number of a round that is still open", a
   const service = createPublicGamesService(
     {
       listActiveGames: async () => [game],
-      findOpenRound: async () => open,
+      listOpenRounds: async () => [open, makeRound({ roundNumber: 10, winningNumber: 5 })],
       listFinalizedRounds: async () => [done],
     },
     platformWith({}),
@@ -193,7 +217,8 @@ test("public games feed never shows the number of a round that is still open", a
   const g = data.games[0];
   assert.ok(g);
   assert.equal(g.round?.roundNumber, 9);
-  assert.equal(JSON.stringify(g.round).includes("winning"), false, "open round carries no winning number");
+  assert.equal(g.nextRound?.roundNumber, 10);
+  assert.equal(JSON.stringify([g.round, g.nextRound]).includes("winning"), false, "open rounds carry no winning number");
   assert.deepEqual(
     g.results.map((r) => [r.roundNumber, r.winningNumber]),
     [[8, 2]],

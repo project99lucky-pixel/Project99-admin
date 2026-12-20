@@ -34,4 +34,12 @@ export const creditRequestSchema = z.object({
     .max(CREDIT_REQUEST_MAX, "You can ask for up to ₹1,00,000 at a time"),
 });
 
+export const cashOutSchema = z.object({
+  amountInr: z
+    .number()
+    .int("Cash out a whole rupee amount")
+    .min(10, "Cash out at least ₹10")
+    .max(1_000_000_000),
+});
+
 export type PlaceBetInput = z.infer<typeof placeBetSchema>;

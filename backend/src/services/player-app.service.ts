@@ -1,4 +1,6 @@
+import crypto from "node:crypto";
 import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import {
   creditRequests,
@@ -7,7 +9,9 @@ import {
   playerBets,
   players,
   playerSessions,
+  REDEEM_CODE,
   roundNumberStakes,
+  withdrawalRequests,
 } from "../db/schema/index.js";
 import {
   areaNumbers,
@@ -31,6 +35,18 @@ import {
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const BETS_LISTED = 200;
 const CREDIT_REQUESTS_LISTED = 10;
+const CASH_OUTS_LISTED = 10;
+
+/** Easy to read out and to type: no 0/O, 1/I/L. */
+const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const redeemCode = () => {
+  const part = () =>
+    Array.from(
+      { length: 4 },
+      () => CODE_LETTERS[crypto.randomInt(CODE_LETTERS.length)],
+    ).join("");
+  return `${part()}-${part()}`;
+};
 
 export interface PlayerAccountDTO {
   playerId: string;
@@ -58,6 +74,23 @@ export interface CreditRequestDTO {
   requestedAt: string;
 }
 
+export interface CashOutDTO {
+  id: string;
+  /** what the player shows the admin */
+  code: string;
+  amountInr: number;
+  status: "ACTIVE" | "PAID" | "REJECTED" | "CANCELLED";
+  requestedAt: string;
+  reason: string | null;
+}
+
+const CASH_OUT_STATUS: Record<string, CashOutDTO["status"]> = {
+  REQUESTED: "ACTIVE",
+  COMPLETED: "PAID",
+  REJECTED: "REJECTED",
+  CANCELLED: "CANCELLED",
+};
+
 type Failure = { ok: false; status: 400 | 401 | 404 | 409; message: string };
 
 /** Thrown inside a transaction to undo it and answer the player with `message`. */
@@ -73,6 +106,7 @@ class BetRefused extends Error {
 /** Everything a signed-in player does from the app: account, bets, history. */
 export function createPlayerAppService(
   platform: PlatformService = createPlatformService(),
+  demoMode: boolean = env.demoMode,
 ) {
   return {
     async login(
@@ -385,6 +419,123 @@ export function createPlayerAppService(
         };
       }
       return { ok: true };
+    },
+
+    /** The player's latest redeem codes, newest first. */
+    async listCashOuts(playerId: string): Promise<CashOutDTO[]> {
+      const rows = await db
+        .select()
+        .from(withdrawalRequests)
+        .where(
+          and(
+            eq(withdrawalRequests.playerId, playerId),
+            eq(withdrawalRequests.payoutMethod, REDEEM_CODE),
+          ),
+        )
+        .orderBy(desc(withdrawalRequests.requestedAt))
+        .limit(CASH_OUTS_LISTED);
+      return rows.map((r) => ({
+        id: r.id,
+        code: r.requestCode,
+        amountInr: r.amountInr,
+        status: CASH_OUT_STATUS[r.status] ?? "CANCELLED",
+        requestedAt: r.requestedAt.toISOString(),
+        reason: r.rejectionReason,
+      }));
+    },
+
+    /** Takes the amount off the wallet and makes a redeem code for it. One active code at a time. */
+    async requestCashOut(
+      playerId: string,
+      amountInr: number,
+    ): Promise<{ ok: true } | Failure> {
+      // demo credits have no cash value, and demo results are picked by the admin: nothing may be paid out
+      if (demoMode) {
+        return {
+          ok: false,
+          status: 409,
+          message: "Cash out is off in demo mode: demo cash has no cash value",
+        };
+      }
+      return db.transaction(async (tx) => {
+        // held to the end: a second tap waits here, then finds the first one's code
+        const [player] = await tx
+          .select()
+          .from(players)
+          .where(eq(players.id, playerId))
+          .for("update");
+        if (!player) {
+          return { ok: false, status: 404, message: "Player not found" };
+        }
+        const [active] = await tx
+          .select({ id: withdrawalRequests.id })
+          .from(withdrawalRequests)
+          .where(
+            and(
+              eq(withdrawalRequests.playerId, playerId),
+              eq(withdrawalRequests.payoutMethod, REDEEM_CODE),
+              eq(withdrawalRequests.status, "REQUESTED"),
+            ),
+          )
+          .limit(1);
+        if (active) {
+          return {
+            ok: false,
+            status: 409,
+            message: "You already have an active cash-out code",
+          };
+        }
+        if (player.walletBalanceInr < amountInr) {
+          return { ok: false, status: 409, message: "Not enough balance" };
+        }
+        await tx
+          .update(players)
+          .set({
+            walletBalanceInr: sql`${players.walletBalanceInr} - ${amountInr}`,
+            updatedAt: new Date(),
+          })
+          .where(eq(players.id, playerId));
+        await tx.insert(withdrawalRequests).values({
+          requestCode: redeemCode(),
+          playerId,
+          amountInr,
+          payoutMethod: REDEEM_CODE,
+          payoutDestination: "In person",
+        });
+        return { ok: true };
+      });
+    },
+
+    /** Gives an active code's amount back to the wallet, unless the admin got to it first. */
+    async cancelCashOut(playerId: string): Promise<{ ok: true } | Failure> {
+      return db.transaction(async (tx) => {
+        const [cancelled] = await tx
+          .update(withdrawalRequests)
+          .set({ status: "CANCELLED", updatedAt: new Date() })
+          .where(
+            and(
+              eq(withdrawalRequests.playerId, playerId),
+              eq(withdrawalRequests.payoutMethod, REDEEM_CODE),
+              eq(withdrawalRequests.status, "REQUESTED"),
+            ),
+          )
+          .returning();
+        if (!cancelled) {
+          return {
+            ok: false,
+            status: 409,
+            message: "The admin has already handled this code",
+          };
+        }
+        await tx
+          .update(players)
+          .set({
+            walletBalanceInr: sql`${players.walletBalanceInr} + ${cancelled.amountInr}`,
+            updatedAt: new Date(),
+          })
+          .where(eq(players.id, playerId));
+        return { ok: true };
+      });
     },
   };
 }

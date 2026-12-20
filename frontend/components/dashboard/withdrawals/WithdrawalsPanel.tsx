@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import {
   approveWithdrawalRequest,
   getWithdrawalsSnapshot,
+  payRedeemCode,
   rejectWithdrawalRequest,
   verifyWithdrawalSecretCode,
 } from "@/lib/withdrawals";
@@ -17,6 +18,7 @@ import type {
 } from "@/lib/types";
 import { cn, formatINR } from "@/lib/utils";
 import {
+  PayCodeModal,
   RejectWithdrawalModal,
   VerifyCodeModal,
 } from "./WithdrawalActionModals";
@@ -25,6 +27,10 @@ interface WithdrawalsPanelProps {
   admin: AdminProfile;
   onPendingCountChange?: (count: number) => void;
 }
+
+/** Made by a player in the app: the request ID is the code they show, and its amount has left their wallet. */
+const isRedeemCode = (item: WithdrawalQueueItem) =>
+  item.payoutMethod === "REDEEM_CODE";
 
 const FILTER_TABS: ReadonlyArray<{
   value: WithdrawalStatusFilter;
@@ -84,6 +90,12 @@ function getStatusBadge(status: string): { label: string; className: string } {
         className:
           "border-rose-500/45 bg-rose-500/15 text-rose-800 dark:text-rose-300",
       };
+    case "CANCELLED":
+      return {
+        label: "Cancelled by player",
+        className:
+          "border-outline-variant bg-surface-container text-on-surface-variant",
+      };
     default:
       return {
         label: status,
@@ -114,6 +126,8 @@ export function WithdrawalsPanel({
   const [rejectItem, setRejectItem] = useState<WithdrawalQueueItem | null>(
     null,
   );
+  const [payItem, setPayItem] = useState<WithdrawalQueueItem | null>(null);
+  const [codeSearch, setCodeSearch] = useState("");
   const [modalSubmitting, setModalSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
@@ -220,6 +234,28 @@ export function WithdrawalsPanel({
     setModalSubmitting(false);
   }
 
+  async function handlePayConfirm() {
+    if (!payItem) return;
+    setModalSubmitting(true);
+    setModalError(null);
+    const res = await payRedeemCode(payItem.id);
+    if (res.success && res.data) {
+      setFeedback({
+        kind: "success",
+        text: `Code ${payItem.requestCode} paid: ${formatINR(payItem.amountInr)} to ${payItem.player.name}.`,
+      });
+      setPayItem(null);
+      if (statusFilter === "ALL") {
+        applySnapshot(res.data);
+      } else {
+        await loadSnapshot(statusFilter);
+      }
+    } else {
+      setModalError(res.message ?? "Failed to mark the code as paid.");
+    }
+    setModalSubmitting(false);
+  }
+
   async function handleRejectConfirm(reason: string) {
     if (!rejectItem) return;
     setModalSubmitting(true);
@@ -235,7 +271,9 @@ export function WithdrawalsPanel({
       }
       setFeedback({
         kind: "success",
-        text: `${codeLabel} rejected without deducting wallet funds.`,
+        text: isRedeemCode(rejectItem)
+          ? `${codeLabel} rejected. The amount is back in the player's wallet.`
+          : `${codeLabel} rejected without deducting wallet funds.`,
       });
     } else {
       setModalError(res.message ?? "Failed to reject request.");
@@ -281,7 +319,10 @@ export function WithdrawalsPanel({
   }
 
   const summary = snapshot?.summary;
-  const items = snapshot?.items ?? [];
+  const plain = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const items = (snapshot?.items ?? []).filter((item) =>
+    plain(item.requestCode).includes(plain(codeSearch)),
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -292,7 +333,8 @@ export function WithdrawalsPanel({
         </h2>
         <p className="font-body text-body-md text-on-surface-variant">
           Approve or reject withdrawals. Approved requests remain pending until
-          the player&apos;s secret code is verified to deduct wallet funds.
+          the player&apos;s secret code is verified to deduct wallet funds. Redeem
+          codes come from the app: pay the cash when the player shows the code.
         </p>
       </div>
 
@@ -366,6 +408,15 @@ export function WithdrawalsPanel({
             Withdrawal Queue
           </h3>
 
+          <input
+            type="search"
+            value={codeSearch}
+            onChange={(e) => setCodeSearch(e.target.value)}
+            placeholder="Find a code"
+            aria-label="Find a redeem code or request ID"
+            className="w-44 rounded-xl border border-outline-variant bg-surface-container px-3 py-2 font-mono text-label-md uppercase text-on-surface placeholder:normal-case placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-accent/55"
+          />
+
           <div
             role="tablist"
             aria-label="Filter withdrawal queue by status"
@@ -396,14 +447,16 @@ export function WithdrawalsPanel({
 
         {items.length === 0 ? (
           <div className="p-8 text-center font-body text-body-md text-on-surface-variant">
-            No withdrawal requests in this status view.
+            {codeSearch
+              ? "No request with this code in this status view."
+              : "No withdrawal requests in this status view."}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[820px]">
               <thead>
                 <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
-                  <th className="py-3.5 px-5 font-medium">Request ID</th>
+                  <th className="py-3.5 px-5 font-medium">Request ID / Code</th>
                   <th className="py-3.5 px-4 font-medium">Player &amp; Admin</th>
                   <th className="py-3.5 px-4 font-medium">Amount</th>
                   <th className="py-3.5 px-4 font-medium">Payout Channel</th>
@@ -455,7 +508,8 @@ export function WithdrawalsPanel({
                       </td>
 
                       <td className="py-4 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
-                        {item.payoutMethod} &bull; {item.payoutDestination}
+                        {isRedeemCode(item) ? "Redeem code" : item.payoutMethod}{" "}
+                        &bull; {item.payoutDestination}
                       </td>
 
                       <td className="py-4 px-4 whitespace-nowrap">
@@ -475,10 +529,21 @@ export function WithdrawalsPanel({
                             <button
                               type="button"
                               disabled={isApproving}
-                              onClick={() => void handleApprove(item)}
+                              onClick={() => {
+                                if (isRedeemCode(item)) {
+                                  setModalError(null);
+                                  setPayItem(item);
+                                } else {
+                                  void handleApprove(item);
+                                }
+                              }}
                               className="px-3.5 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
                             >
-                              {isApproving ? "Approving..." : "Approve"}
+                              {isApproving
+                                ? "Approving..."
+                                : isRedeemCode(item)
+                                  ? "Pay Cash"
+                                  : "Approve"}
                             </button>
                             <button
                               type="button"
@@ -557,6 +622,16 @@ export function WithdrawalsPanel({
           if (!modalSubmitting) setVerifyItem(null);
         }}
         onSubmit={(code) => void handleVerifySubmit(code)}
+      />
+
+      <PayCodeModal
+        item={payItem}
+        submitting={modalSubmitting}
+        error={modalError}
+        onClose={() => {
+          if (!modalSubmitting) setPayItem(null);
+        }}
+        onConfirm={() => void handlePayConfirm()}
       />
 
       <RejectWithdrawalModal

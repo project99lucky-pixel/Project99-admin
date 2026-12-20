@@ -6,6 +6,7 @@ import {
   type PlayerAppService,
 } from "../services/player-app.service.js";
 import {
+  cashOutSchema,
   creditRequestSchema,
   placeBetSchema,
   playerLoginSchema,
@@ -162,6 +163,52 @@ export function createPlayerAppRouter(
       return;
     }
     res.json({ success: true, message: "Request cancelled.", data: {} });
+  });
+
+  // Cashing out: a redeem code the player shows the admin, who sees it under Withdrawals
+  const cashOutLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    keyGenerator: (_req, res) => res.locals["playerId"] as string,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: "Too many codes. Wait a few minutes and try again.",
+    },
+  });
+
+  router.get("/cash-outs", async (_req, res) => {
+    const cashOuts = await service.listCashOuts(
+      res.locals["playerId"] as string,
+    );
+    res.json({ success: true, message: "Cash-outs loaded.", data: { cashOuts } });
+  });
+
+  router.post("/cash-outs", cashOutLimiter, async (req, res) => {
+    const parsed = cashOutSchema.safeParse(req.body);
+    if (!parsed.success) {
+      refuse(res, 400, parsed.error.issues[0]?.message ?? "Invalid amount");
+      return;
+    }
+    const r = await service.requestCashOut(
+      res.locals["playerId"] as string,
+      parsed.data.amountInr,
+    );
+    if (!r.ok) {
+      refuse(res, r.status, r.message);
+      return;
+    }
+    res.status(201).json({ success: true, message: "Code ready.", data: {} });
+  });
+
+  router.post("/cash-outs/cancel", async (_req, res) => {
+    const r = await service.cancelCashOut(res.locals["playerId"] as string);
+    if (!r.ok) {
+      refuse(res, r.status, r.message);
+      return;
+    }
+    res.json({ success: true, message: "Code cancelled.", data: {} });
   });
 
   return router;
