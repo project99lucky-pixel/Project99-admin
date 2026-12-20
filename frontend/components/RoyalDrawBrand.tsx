@@ -1,3 +1,5 @@
+import Image from "next/image";
+import LUCKY_SECONDARY_LOGO from "@/public/luckyzone247secondarylogo.jpeg";
 import { cn } from "@/lib/utils";
 
 interface RoyalDrawBrandProps {
@@ -18,26 +20,18 @@ export function RoyalDrawBrand({
     >
       <div
         className={cn(
-          "rounded-md bg-accent-container border border-gold-border clay-badge flex items-center justify-center shrink-0",
-          compact ? "w-8 h-8" : "w-8 h-8 lg:w-10 lg:h-10",
+          "relative aspect-square rounded-[24%] overflow-hidden shadow-md shrink-0",
+          compact ? "w-8 h-8" : "w-9 h-9 lg:w-10 lg:h-10",
         )}
       >
-        <svg
-          width={compact ? 18 : 22}
-          height={compact ? 18 : 22}
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          className="text-accent"
-        >
-          <path
-            d="M12 2L15.5 8.5L22 12L15.5 15.5L12 22L8.5 15.5L2 12L8.5 8.5L12 2Z"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-          />
-          <circle cx="12" cy="12" r="2.75" fill="currentColor" />
-        </svg>
+        <Image
+          src={LUCKY_SECONDARY_LOGO}
+          alt="LuckyZone247 brand mark"
+          fill
+          sizes="40px"
+          priority
+          className="object-cover scale-[1.095]"
+        />
       </div>
       <div className="flex flex-col">
         <span className="font-title text-title-lg text-on-surface whitespace-nowrap">

@@ -54,9 +54,9 @@ export function LoginShowcase() {
               alt="3D golden prize wheel, emerald casino chips, dice, and ace card"
               variant="wheel"
               loading="eager"
-              className="w-full h-20 lg:h-64 object-cover rounded-lg"
+              className="w-full h-24 sm:h-40 md:h-48 lg:h-64 object-cover rounded-lg"
             />
-            <div className="absolute bottom-2 left-2 right-2 lg:bottom-4 lg:left-4 lg:right-4 flex items-center justify-between gap-gutter-sm px-2 py-0.5 lg:px-3 lg:py-1.5 rounded-md glass-panel border border-gold-border/50">
+            <div className="absolute bottom-2 left-2 right-2 lg:bottom-4 lg:left-4 lg:right-4 flex items-center justify-between gap-gutter-sm px-2.5 py-1 lg:px-3 lg:py-1.5 rounded-md glass-panel border border-gold-border/50">
               <span className="font-label text-label-sm lg:text-label-md text-on-surface lg:hidden">
                 Live Draw Engine
               </span>
@@ -75,10 +75,10 @@ export function LoginShowcase() {
                 src={CASINO_TROPHY_JACKPOT}
                 alt="3D golden 777 jackpot emblem with royal cards and casino chips"
                 variant="jackpot"
-                className="w-full h-20 lg:h-36 object-cover rounded-lg"
+                className="w-full h-24 sm:h-40 md:h-48 lg:h-36 object-cover rounded-lg"
               />
 
-              <div className="lg:hidden absolute bottom-2 left-2 right-2 flex items-center justify-between gap-gutter-sm px-2 py-0.5 rounded-md glass-panel border border-gold-border/50">
+              <div className="lg:hidden absolute bottom-2 left-2 right-2 flex items-center justify-between gap-gutter-sm px-2.5 py-1 rounded-md glass-panel border border-gold-border/50">
                 <span className="font-label text-label-sm text-on-surface">
                   Pool
                 </span>

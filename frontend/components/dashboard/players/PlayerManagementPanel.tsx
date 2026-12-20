@@ -376,137 +376,258 @@ export function PlayerManagementPanel({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[880px]">
-              <thead>
-                <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
-                  <th className="py-3.5 px-5 font-medium">Player</th>
-                  <th className="py-3.5 px-4 font-medium">Assigned Admin</th>
-                  <th className="py-3.5 px-4 font-medium">Wallet Balance</th>
-                  <th className="py-3.5 px-4 font-medium">
-                    Lifetime Bet / Won
-                  </th>
-                  <th className="py-3.5 px-4 font-medium">Status</th>
-                  <th className="py-3.5 px-5 font-medium text-right">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
-                {players.map((player) => {
-                  const isBusy = statusBusyId === player.id;
-                  return (
-                    <tr
-                      key={player.id}
-                      className="hover:bg-surface-bright/40 transition-colors"
-                    >
-
-                      <td className="py-4 px-5 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={cn(
-                              "w-9 h-9 rounded-full border flex items-center justify-center font-mono text-label-md font-bold shrink-0",
-                              player.isActive
-                                ? "bg-emerald-500/15 border-emerald-500/45 text-emerald-700 dark:text-emerald-300"
-                                : "bg-amber-500/15 border-amber-500/45 text-amber-700 dark:text-amber-300",
-                            )}
-                          >
-                            {getInitials(player.name)}
-                          </span>
-                          <div className="flex flex-col">
-                            <span className="font-semibold text-on-surface">
-                              {player.name}
-                            </span>
-                            <span className="font-mono text-[11px] text-on-surface-variant">
-                              {player.playerCode} &bull;{" "}
-                              {player.hasPassword
-                                ? "Can sign in"
-                                : "No password set"}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="py-4 px-4 text-on-surface-variant whitespace-nowrap">
-                        {player.assignedAdminName}
-                      </td>
-
-                      <td className="py-4 px-4 font-mono text-label-lg font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap tabular-nums">
-                        {formatINR(player.walletBalanceInr)}
-                      </td>
-
-                      <td className="py-4 px-4 font-mono text-label-md whitespace-nowrap tabular-nums">
-                        <span className="text-on-surface-variant">
-                          {formatINR(player.lifetimeBetInr)}
-                        </span>{" "}
-                        <span className="text-outline">/</span>{" "}
-                        <span className="font-semibold text-amber-700 dark:text-accent">
-                          {formatINR(player.lifetimeWonInr)}
-                        </span>
-                      </td>
-
-                      <td className="py-4 px-4 whitespace-nowrap">
+          <>
+            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
+              {players.map((player) => {
+                const isBusy = statusBusyId === player.id;
+                return (
+                  <article
+                    key={player.id}
+                    className="rounded-xl border border-outline-variant/75 bg-surface-container/50 p-4 flex flex-col justify-between gap-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
                         <span
                           className={cn(
-                            "inline-flex items-center px-2.5 py-1 rounded-full border font-body text-[11px] font-semibold",
+                            "w-9 h-9 rounded-full border flex items-center justify-center font-mono text-label-md font-bold shrink-0",
                             player.isActive
-                              ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
-                              : "border-rose-500/45 bg-rose-500/15 text-rose-800 dark:text-rose-300",
+                              ? "bg-emerald-500/15 border-emerald-500/45 text-emerald-700 dark:text-emerald-300"
+                              : "bg-amber-500/15 border-amber-500/45 text-amber-700 dark:text-amber-300",
                           )}
                         >
-                          {player.isActive ? "Active" : "Banned"}
+                          {getInitials(player.name)}
                         </span>
-                      </td>
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-semibold text-on-surface truncate">
+                            {player.name}
+                          </span>
+                          <span className="font-mono text-[11px] text-on-surface-variant truncate">
+                            {player.playerCode} &bull;{" "}
+                            {player.hasPassword ? "Can sign in" : "No password"}
+                          </span>
+                        </div>
+                      </div>
 
-                      <td className="py-4 px-5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setModalError(null);
-                              setCreditTarget(player);
-                            }}
-                            className="px-3 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer"
-                          >
-                            Credit
-                          </button>
+                      <span
+                        className={cn(
+                          "inline-flex items-center px-2.5 py-0.5 rounded-full border font-body text-[11px] font-semibold shrink-0",
+                          player.isActive
+                            ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+                            : "border-rose-500/45 bg-rose-500/15 text-rose-800 dark:text-rose-300",
+                        )}
+                      >
+                        {player.isActive ? "Active" : "Banned"}
+                      </span>
+                    </div>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setModalError(null);
-                              setResetPassTarget(player);
-                            }}
-                            className="px-3 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 text-on-surface font-body text-label-md font-semibold transition-all cursor-pointer"
-                          >
-                            Reset Pass
-                          </button>
+                    <div className="grid grid-cols-3 gap-2 text-label-md">
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Admin
+                        </span>
+                        <span className="text-on-surface-variant truncate block">
+                          {player.assignedAdminName}
+                        </span>
+                      </div>
 
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void handleToggleBan(player)}
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Wallet
+                        </span>
+                        <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          {formatINR(player.walletBalanceInr)}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Bet / Won
+                        </span>
+                        <span className="font-mono text-label-sm tabular-nums block truncate">
+                          <span className="text-on-surface-variant">
+                            {formatINR(player.lifetimeBetInr)}
+                          </span>{" "}
+                          /{" "}
+                          <span className="font-semibold text-amber-700 dark:text-accent">
+                            {formatINR(player.lifetimeWonInr)}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-outline-variant/45 flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalError(null);
+                          setCreditTarget(player);
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer"
+                      >
+                        Credit
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalError(null);
+                          setResetPassTarget(player);
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 text-on-surface font-body text-label-md font-semibold transition-all cursor-pointer"
+                      >
+                        Reset Pass
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleToggleBan(player)}
+                        className={cn(
+                          "px-3 py-1.5 rounded-lg border font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55",
+                          player.isActive
+                            ? "border-outline-variant/80 bg-surface-container/75 hover:border-rose-500/55 hover:text-rose-700 dark:hover:text-rose-300 text-on-surface-variant"
+                            : "border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300",
+                        )}
+                      >
+                        {isBusy ? "..." : player.isActive ? "Ban" : "Unban"}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[880px]">
+                <thead>
+                  <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
+                    <th className="py-3.5 px-5 font-medium">Player</th>
+                    <th className="py-3.5 px-4 font-medium">Assigned Admin</th>
+                    <th className="py-3.5 px-4 font-medium">Wallet Balance</th>
+                    <th className="py-3.5 px-4 font-medium">
+                      Lifetime Bet / Won
+                    </th>
+                    <th className="py-3.5 px-4 font-medium">Status</th>
+                    <th className="py-3.5 px-5 font-medium text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
+                  {players.map((player) => {
+                    const isBusy = statusBusyId === player.id;
+                    return (
+                      <tr
+                        key={player.id}
+                        className="hover:bg-surface-bright/40 transition-colors"
+                      >
+                        <td className="py-4 px-5 whitespace-nowrap">
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={cn(
+                                "w-9 h-9 rounded-full border flex items-center justify-center font-mono text-label-md font-bold shrink-0",
+                                player.isActive
+                                  ? "bg-emerald-500/15 border-emerald-500/45 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-amber-500/15 border-amber-500/45 text-amber-700 dark:text-amber-300",
+                              )}
+                            >
+                              {getInitials(player.name)}
+                            </span>
+                            <div className="flex flex-col">
+                              <span className="font-semibold text-on-surface">
+                                {player.name}
+                              </span>
+                              <span className="font-mono text-[11px] text-on-surface-variant">
+                                {player.playerCode} &bull;{" "}
+                                {player.hasPassword
+                                  ? "Can sign in"
+                                  : "No password set"}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-4 text-on-surface-variant whitespace-nowrap">
+                          {player.assignedAdminName}
+                        </td>
+
+                        <td className="py-4 px-4 font-mono text-label-lg font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap tabular-nums">
+                          {formatINR(player.walletBalanceInr)}
+                        </td>
+
+                        <td className="py-4 px-4 font-mono text-label-md whitespace-nowrap tabular-nums">
+                          <span className="text-on-surface-variant">
+                            {formatINR(player.lifetimeBetInr)}
+                          </span>{" "}
+                          <span className="text-outline">/</span>{" "}
+                          <span className="font-semibold text-amber-700 dark:text-accent">
+                            {formatINR(player.lifetimeWonInr)}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <span
                             className={cn(
-                              "px-3 py-1.5 rounded-lg border font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55",
+                              "inline-flex items-center px-2.5 py-1 rounded-full border font-body text-[11px] font-semibold",
                               player.isActive
-                                ? "border-outline-variant/80 bg-surface-container/75 hover:border-rose-500/55 hover:text-rose-700 dark:hover:text-rose-300 text-on-surface-variant"
-                                : "border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300",
+                                ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+                                : "border-rose-500/45 bg-rose-500/15 text-rose-800 dark:text-rose-300",
                             )}
                           >
-                            {isBusy
-                              ? "..."
-                              : player.isActive
-                                ? "Ban"
-                                : "Unban"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            {player.isActive ? "Active" : "Banned"}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setModalError(null);
+                                setCreditTarget(player);
+                              }}
+                              className="px-3 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer"
+                            >
+                              Credit
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setModalError(null);
+                                setResetPassTarget(player);
+                              }}
+                              className="px-3 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 text-on-surface font-body text-label-md font-semibold transition-all cursor-pointer"
+                            >
+                              Reset Pass
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleToggleBan(player)}
+                              className={cn(
+                                "px-3 py-1.5 rounded-lg border font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55",
+                                player.isActive
+                                  ? "border-outline-variant/80 bg-surface-container/75 hover:border-rose-500/55 hover:text-rose-700 dark:hover:text-rose-300 text-on-surface-variant"
+                                  : "border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300",
+                              )}
+                            >
+                              {isBusy
+                                ? "..."
+                                : player.isActive
+                                  ? "Ban"
+                                  : "Unban"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

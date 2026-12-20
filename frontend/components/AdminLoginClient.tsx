@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -14,8 +15,8 @@ import {
   LogIn,
   ShieldCheck,
   ShieldHalf,
-  UserCog,
 } from "lucide-react";
+import LUCKY_MAIN_LOGO from "@/public/luckyzone247mainlogo.jpeg";
 import type { AdminRole } from "@/lib/types";
 import { loginAdmin } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -101,10 +102,10 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
     <>
       <AmbientBackdrop showLoginAssets />
 
-      <main className="min-h-screen px-4 py-2.5 sm:px-6 sm:py-3 lg:p-0 flex flex-col justify-between gap-2 sm:gap-2.5 lg:grid lg:grid-cols-12 lg:gap-0 relative z-10">
+      <main className="min-h-screen px-4 py-3 sm:px-6 sm:py-6 lg:p-0 flex flex-col justify-center gap-3 sm:gap-5 lg:grid lg:grid-cols-12 lg:gap-0 relative z-10">
         <LoginShowcase />
 
-        <section className="lg:col-span-6 lg:p-section flex flex-col items-center justify-center lg:min-h-screen w-full max-w-xl lg:max-w-none mx-auto my-auto lg:my-0 py-0 lg:py-section">
+        <section className="lg:col-span-6 lg:p-section flex flex-col items-center justify-center lg:min-h-screen w-full max-w-xl lg:max-w-none mx-auto py-0 lg:py-section">
           <div className="w-full max-w-xl lg:max-w-md flex flex-col gap-2 lg:gap-gutter-lg">
             {sessionBanner}
 
@@ -114,10 +115,14 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
                   <h2 className="font-display lg:font-headline text-[22px] leading-[28px] lg:text-headline-lg text-on-surface text-balance">
                     Operator sign in
                   </h2>
-                  <span className="hidden sm:inline-flex w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-accent-container border border-gold-border clay-badge items-center justify-center shrink-0">
-                    <UserCog
-                      className="size-5 text-accent"
-                      aria-hidden="true"
+                  <span className="relative inline-flex w-12 h-12 lg:w-14 lg:h-14 aspect-square rounded-[24%] overflow-hidden shadow-md shrink-0">
+                    <Image
+                      src={LUCKY_MAIN_LOGO}
+                      alt="Lucky Zone 247 emblem"
+                      fill
+                      sizes="56px"
+                      priority
+                      className="object-cover scale-[1.095]"
                     />
                   </span>
                 </div>

@@ -379,120 +379,233 @@ export function AdminManagementPanel({ admin }: AdminManagementPanelProps) {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[820px]">
-              <thead>
-                <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
-                  <th className="py-3.5 px-5 font-medium">Admin Details</th>
-                  <th className="py-3.5 px-4 font-medium">Region</th>
-                  <th className="py-3.5 px-4 font-medium">Assigned Players</th>
-                  <th className="py-3.5 px-4 font-medium">Wallet Balance</th>
-                  <th className="py-3.5 px-4 font-medium">Status</th>
-                  <th className="py-3.5 px-5 font-medium text-right">
-                    Controls
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
-                {admins.map((item) => {
-                  const isBusy = statusBusyId === item.id;
-                  return (
-                    <tr
-                      key={item.id}
-                      className="hover:bg-surface-bright/40 transition-colors"
-                    >
-
-                      <td className="py-4 px-5 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <span className="w-9 h-9 rounded-full bg-accent-container/75 border border-gold-border/60 flex items-center justify-center font-mono text-label-md font-bold text-amber-800 dark:text-accent shrink-0">
-                            {getInitials(item.name)}
-                          </span>
-                          <div className="flex flex-col">
-                            <span className="font-semibold text-on-surface">
-                              {item.name}
-                            </span>
-                            <span className="font-mono text-[11px] text-on-surface-variant">
-                              {item.userId} &bull; Argon2id Protected
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="py-4 px-4 text-on-surface-variant whitespace-nowrap">
-                        {item.regionLabel}
-                      </td>
-
-                      <td className="py-4 px-4 font-semibold text-on-surface whitespace-nowrap tabular-nums">
-                        {item.assignedPlayersCount}{" "}
-                        {item.assignedPlayersCount === 1 ? "player" : "players"}
-                      </td>
-
-                      <td className="py-4 px-4 font-mono text-label-lg font-bold text-amber-700 dark:text-accent whitespace-nowrap tabular-nums">
-                        {formatINR(item.walletBalanceInr)}
-                      </td>
-
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <span
-                          className={cn(
-                            "inline-flex items-center px-2.5 py-1 rounded-full border font-body text-[11px] font-semibold",
-                            item.isActive
-                              ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
-                              : "border-rose-500/45 bg-rose-500/15 text-rose-800 dark:text-rose-300",
-                          )}
-                        >
-                          {item.isActive ? "Active" : "Suspended"}
+          <>
+            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
+              {admins.map((item) => {
+                const isBusy = statusBusyId === item.id;
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-outline-variant/75 bg-surface-container/50 p-4 flex flex-col justify-between gap-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-9 h-9 rounded-full bg-accent-container/75 border border-gold-border/60 flex items-center justify-center font-mono text-label-md font-bold text-amber-800 dark:text-accent shrink-0">
+                          {getInitials(item.name)}
                         </span>
-                      </td>
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-semibold text-on-surface truncate">
+                            {item.name}
+                          </span>
+                          <span className="font-mono text-[11px] text-on-surface-variant truncate">
+                            {item.userId} &bull; Argon2id
+                          </span>
+                        </div>
+                      </div>
 
-                      <td className="py-4 px-5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setModalError(null);
-                              setTopUpTarget(item);
-                            }}
-                            className="px-3 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer"
-                          >
-                            Top-Up
-                          </button>
+                      <span
+                        className={cn(
+                          "inline-flex items-center px-2.5 py-0.5 rounded-full border font-body text-[11px] font-semibold shrink-0",
+                          item.isActive
+                            ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+                            : "border-rose-500/45 bg-rose-500/15 text-rose-800 dark:text-rose-300",
+                        )}
+                      >
+                        {item.isActive ? "Active" : "Suspended"}
+                      </span>
+                    </div>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setModalError(null);
-                              setResetPassTarget(item);
-                            }}
-                            className="px-3 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 text-on-surface font-body text-label-md font-semibold transition-all cursor-pointer"
-                          >
-                            Reset Pass
-                          </button>
+                    <div className="grid grid-cols-3 gap-2 text-label-md">
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Region
+                        </span>
+                        <span className="text-on-surface-variant truncate block">
+                          {item.regionLabel}
+                        </span>
+                      </div>
 
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void handleToggleStatus(item)}
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Players
+                        </span>
+                        <span className="font-semibold text-on-surface tabular-nums">
+                          {item.assignedPlayersCount}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Wallet
+                        </span>
+                        <span className="font-mono font-bold text-amber-700 dark:text-accent tabular-nums">
+                          {formatINR(item.walletBalanceInr)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-outline-variant/45 flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalError(null);
+                          setTopUpTarget(item);
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer"
+                      >
+                        Top-Up
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalError(null);
+                          setResetPassTarget(item);
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 text-on-surface font-body text-label-md font-semibold transition-all cursor-pointer"
+                      >
+                        Reset Pass
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleToggleStatus(item)}
+                        className={cn(
+                          "px-3 py-1.5 rounded-lg border font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55",
+                          item.isActive
+                            ? "border-outline-variant/80 bg-surface-container/75 hover:border-rose-500/55 hover:text-rose-700 dark:hover:text-rose-300 text-on-surface-variant"
+                            : "border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300",
+                        )}
+                      >
+                        {isBusy
+                          ? "..."
+                          : item.isActive
+                            ? "Suspend"
+                            : "Activate"}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[820px]">
+                <thead>
+                  <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
+                    <th className="py-3.5 px-5 font-medium">Admin Details</th>
+                    <th className="py-3.5 px-4 font-medium">Region</th>
+                    <th className="py-3.5 px-4 font-medium">Assigned Players</th>
+                    <th className="py-3.5 px-4 font-medium">Wallet Balance</th>
+                    <th className="py-3.5 px-4 font-medium">Status</th>
+                    <th className="py-3.5 px-5 font-medium text-right">
+                      Controls
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
+                  {admins.map((item) => {
+                    const isBusy = statusBusyId === item.id;
+                    return (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-surface-bright/40 transition-colors"
+                      >
+                        <td className="py-4 px-5 whitespace-nowrap">
+                          <div className="flex items-center gap-3">
+                            <span className="w-9 h-9 rounded-full bg-accent-container/75 border border-gold-border/60 flex items-center justify-center font-mono text-label-md font-bold text-amber-800 dark:text-accent shrink-0">
+                              {getInitials(item.name)}
+                            </span>
+                            <div className="flex flex-col">
+                              <span className="font-semibold text-on-surface">
+                                {item.name}
+                              </span>
+                              <span className="font-mono text-[11px] text-on-surface-variant">
+                                {item.userId} &bull; Argon2id Protected
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-4 text-on-surface-variant whitespace-nowrap">
+                          {item.regionLabel}
+                        </td>
+
+                        <td className="py-4 px-4 font-semibold text-on-surface whitespace-nowrap tabular-nums">
+                          {item.assignedPlayersCount}{" "}
+                          {item.assignedPlayersCount === 1
+                            ? "player"
+                            : "players"}
+                        </td>
+
+                        <td className="py-4 px-4 font-mono text-label-lg font-bold text-amber-700 dark:text-accent whitespace-nowrap tabular-nums">
+                          {formatINR(item.walletBalanceInr)}
+                        </td>
+
+                        <td className="py-4 px-4 whitespace-nowrap">
+                          <span
                             className={cn(
-                              "px-3 py-1.5 rounded-lg border font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55",
+                              "inline-flex items-center px-2.5 py-1 rounded-full border font-body text-[11px] font-semibold",
                               item.isActive
-                                ? "border-outline-variant/80 bg-surface-container/75 hover:border-rose-500/55 hover:text-rose-700 dark:hover:text-rose-300 text-on-surface-variant"
-                                : "border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300",
+                                ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+                                : "border-rose-500/45 bg-rose-500/15 text-rose-800 dark:text-rose-300",
                             )}
                           >
-                            {isBusy
-                              ? "..."
-                              : item.isActive
-                                ? "Suspend"
-                                : "Activate"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            {item.isActive ? "Active" : "Suspended"}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setModalError(null);
+                                setTopUpTarget(item);
+                              }}
+                              className="px-3 py-1.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300 font-body text-label-md font-semibold transition-all cursor-pointer"
+                            >
+                              Top-Up
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setModalError(null);
+                                setResetPassTarget(item);
+                              }}
+                              className="px-3 py-1.5 rounded-lg border border-outline-variant/80 bg-surface-container/75 hover:border-gold-border/70 text-on-surface font-body text-label-md font-semibold transition-all cursor-pointer"
+                            >
+                              Reset Pass
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleToggleStatus(item)}
+                              className={cn(
+                                "px-3 py-1.5 rounded-lg border font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55",
+                                item.isActive
+                                  ? "border-outline-variant/80 bg-surface-container/75 hover:border-rose-500/55 hover:text-rose-700 dark:hover:text-rose-300 text-on-surface-variant"
+                                  : "border-emerald-500/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-800 dark:text-emerald-300",
+                              )}
+                            >
+                              {isBusy
+                                ? "..."
+                                : item.isActive
+                                  ? "Suspend"
+                                  : "Activate"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

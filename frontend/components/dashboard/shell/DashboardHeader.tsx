@@ -170,7 +170,7 @@ export function DashboardHeader({
                 type="button"
                 onClick={onOpenMobileNav}
                 aria-label="Open navigation menu"
-                className="lg:hidden w-10 h-10 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80 inline-flex items-center justify-center text-on-surface hover:border-gold-border/70 transition-colors shrink-0 cursor-pointer"
+                className="md:hidden w-10 h-10 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80 inline-flex items-center justify-center text-on-surface hover:border-gold-border/70 transition-colors shrink-0 cursor-pointer"
               >
                 <Menu className="size-5 text-accent" aria-hidden="true" />
               </button>
@@ -195,7 +195,7 @@ export function DashboardHeader({
 
             <div className="flex items-center gap-2 shrink-0">
 
-              <div className="hidden md:flex">{renderTimingBadge(false)}</div>
+              <div className="hidden xl:flex">{renderTimingBadge(false)}</div>
 
               <button
                 type="button"
@@ -231,8 +231,8 @@ export function DashboardHeader({
                 type="button"
                 onClick={onSignOut}
                 disabled={signingOut}
-                title="Sign Out / Switch Account"
-                aria-label="Sign Out / Switch Account"
+                title="Sign Out"
+                aria-label="Sign Out"
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-surface-container-lowest/80 clay-input border border-outline-variant/80 text-on-surface hover:border-gold-border/70 font-label text-label-md whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
               >
                 <LogOut
@@ -240,7 +240,7 @@ export function DashboardHeader({
                   aria-hidden="true"
                 />
                 <span className="hidden xl:inline">
-                  {signingOut ? "Signing out..." : "Sign Out / Switch"}
+                  {signingOut ? "Signing out..." : "Sign Out"}
                 </span>
                 <span className="hidden sm:inline xl:hidden">
                   {signingOut ? "Signing out..." : "Sign out"}
@@ -249,7 +249,7 @@ export function DashboardHeader({
             </div>
           </div>
 
-          <div className="md:hidden pb-2.5 pt-0.5 border-t border-outline-variant/45">
+          <div className="xl:hidden pb-2.5 pt-0.5 border-t border-outline-variant/45">
             {renderTimingBadge(true)}
           </div>
         </header>

@@ -270,7 +270,7 @@ export function GameEnginePanel({
 
         <form
           onSubmit={(e) => void handleSaveOperatingWindow(e)}
-          className="flex flex-wrap items-center gap-2.5"
+          className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto"
         >
           <input
             type="time"
@@ -278,7 +278,7 @@ export function GameEnginePanel({
             required
             value={openingTime}
             onChange={(e) => setOpeningTime(e.target.value)}
-            className="rounded-xl border border-outline-variant bg-surface-container px-3 py-2 font-mono text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-accent/50"
+            className="flex-1 sm:flex-none rounded-xl border border-outline-variant bg-surface-container px-3 py-2 font-mono text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-accent/50"
           />
           <span className="font-body text-label-md text-on-surface-variant">
             to
@@ -289,12 +289,12 @@ export function GameEnginePanel({
             required
             value={closingTime}
             onChange={(e) => setClosingTime(e.target.value)}
-            className="rounded-xl border border-outline-variant bg-surface-container px-3 py-2 font-mono text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-accent/50"
+            className="flex-1 sm:flex-none rounded-xl border border-outline-variant bg-surface-container px-3 py-2 font-mono text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-accent/50"
           />
           <button
             type="submit"
             disabled={busyAction !== null}
-            className="px-4 py-2 rounded-xl border border-gold-border/70 bg-accent-container/45 hover:bg-accent-container text-amber-900 dark:text-accent font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
+            className="w-full sm:w-auto px-4 py-2 rounded-xl border border-gold-border/70 bg-accent-container/45 hover:bg-accent-container text-amber-900 dark:text-accent font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
           >
             {busyAction === "timing" ? "Saving..." : "Save Window"}
           </button>

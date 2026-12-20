@@ -269,44 +269,27 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
             No transactions match the current filter.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[820px]">
-              <thead>
-                <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
-                  <th className="py-3.5 px-5 font-medium">TXN ID</th>
-                  <th className="py-3.5 px-4 font-medium">Time</th>
-                  <th className="py-3.5 px-4 font-medium">Scope / Admin</th>
-                  <th className="py-3.5 px-4 font-medium">Category</th>
-                  <th className="py-3.5 px-4 font-medium">Counterparty</th>
-                  <th className="py-3.5 px-5 font-medium text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
-                {transactions.map((txn) => {
-                  const isIn = txn.direction === "IN";
-                  return (
-                    <tr
-                      key={txn.id}
-                      className="hover:bg-surface-bright/40 transition-colors"
-                    >
-                      <td className="py-3.5 px-5 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
-                        {txn.txnCode}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap tabular-nums">
-                        {formatIstHm(txn.occurredAt)}
-                      </td>
-                      <td className="py-3.5 px-4 font-semibold text-on-surface whitespace-nowrap">
-                        {txn.scopeAdminName}
-                      </td>
-                      <td className="py-3.5 px-4 text-on-surface-variant whitespace-nowrap">
-                        {txn.category}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
-                        {txn.counterparty}
-                      </td>
-                      <td
+          <>
+            <div className="divide-y divide-outline-variant/40 lg:hidden">
+              {transactions.map((txn) => {
+                const isIn = txn.direction === "IN";
+                return (
+                  <div
+                    key={txn.id}
+                    className="p-4 sm:px-5 flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-label-md font-semibold text-on-surface-variant shrink-0">
+                          {txn.txnCode}
+                        </span>
+                        <span className="font-mono text-label-sm text-on-surface-variant tabular-nums shrink-0">
+                          {formatIstHm(txn.occurredAt)}
+                        </span>
+                      </div>
+                      <span
                         className={cn(
-                          "py-3.5 px-5 font-mono text-label-lg font-bold text-right whitespace-nowrap tabular-nums",
+                          "font-mono text-label-lg font-bold whitespace-nowrap tabular-nums shrink-0",
                           isIn
                             ? "text-emerald-700 dark:text-emerald-400"
                             : "text-rose-700 dark:text-rose-400",
@@ -314,13 +297,97 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
                       >
                         {isIn ? "+" : "-"}
                         {formatINR(txn.amountInr)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-label-md">
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Scope / Admin
+                        </span>
+                        <span className="font-semibold text-on-surface truncate block">
+                          {txn.scopeAdminName}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Category
+                        </span>
+                        <span className="text-on-surface-variant truncate block">
+                          {txn.category}
+                        </span>
+                      </div>
+
+                      <div className="col-span-2 sm:col-span-1">
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-outline">
+                          Counterparty
+                        </span>
+                        <span className="font-mono text-label-sm text-on-surface-variant truncate block">
+                          {txn.counterparty}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[820px]">
+                <thead>
+                  <tr className="border-b border-outline-variant/50 text-[11px] font-mono uppercase tracking-wider text-on-surface-variant">
+                    <th className="py-3.5 px-5 font-medium">TXN ID</th>
+                    <th className="py-3.5 px-4 font-medium">Time</th>
+                    <th className="py-3.5 px-4 font-medium">Scope / Admin</th>
+                    <th className="py-3.5 px-4 font-medium">Category</th>
+                    <th className="py-3.5 px-4 font-medium">Counterparty</th>
+                    <th className="py-3.5 px-5 font-medium text-right">
+                      Amount
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-outline-variant/40 text-body-md font-body">
+                  {transactions.map((txn) => {
+                    const isIn = txn.direction === "IN";
+                    return (
+                      <tr
+                        key={txn.id}
+                        className="hover:bg-surface-bright/40 transition-colors"
+                      >
+                        <td className="py-3.5 px-5 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
+                          {txn.txnCode}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap tabular-nums">
+                          {formatIstHm(txn.occurredAt)}
+                        </td>
+                        <td className="py-3.5 px-4 font-semibold text-on-surface whitespace-nowrap">
+                          {txn.scopeAdminName}
+                        </td>
+                        <td className="py-3.5 px-4 text-on-surface-variant whitespace-nowrap">
+                          {txn.category}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-label-md text-on-surface-variant whitespace-nowrap">
+                          {txn.counterparty}
+                        </td>
+                        <td
+                          className={cn(
+                            "py-3.5 px-5 font-mono text-label-lg font-bold text-right whitespace-nowrap tabular-nums",
+                            isIn
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-rose-700 dark:text-rose-400",
+                          )}
+                        >
+                          {isIn ? "+" : "-"}
+                          {formatINR(txn.amountInr)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
