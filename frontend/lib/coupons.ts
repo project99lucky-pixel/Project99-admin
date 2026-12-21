@@ -14,11 +14,14 @@ const API_BASE_URL = RAW_API_BASE_URL
 async function requestCoupons(
   path: string,
   options?: RequestInit,
-  fallbackError = "Coupons request failed.",
+  fallbackError = "We couldn't complete this operation. Please try again.",
 ): Promise<AuthResult<CouponsSnapshot>> {
   try {
     if (!API_BASE_URL) {
-      throw new Error("Coupons API URL is not configured.");
+      return {
+        success: false,
+        message: "Connection lost. Check your network connection and retry.",
+      };
     }
 
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -36,7 +39,18 @@ async function requestCoupons(
       .catch(() => null)) as ApiResponse<CouponsSnapshot> | null;
 
     if (!response.ok || !result?.success || !result.data) {
-      throw new Error(result?.message || fallbackError);
+      const safeMessage =
+        response.status === 401
+          ? "Your session has expired. Please sign in again to continue."
+          : response.status === 403
+            ? "You don't have permission to perform this action."
+            : response.status >= 500
+              ? fallbackError
+              : result?.message || fallbackError;
+      return {
+        success: false,
+        message: safeMessage,
+      };
     }
 
     return {
@@ -47,7 +61,10 @@ async function requestCoupons(
   } catch (error) {
     return {
       success: false,
-      message: error instanceof Error ? error.message : fallbackError,
+      message:
+        error instanceof TypeError
+          ? "Connection lost. Check your network connection and retry."
+          : fallbackError,
     };
   }
 }
@@ -63,7 +80,7 @@ export function listCoupons(
   return requestCoupons(
     `/api/coupons${qs ? `?${qs}` : ""}`,
     { method: "GET" },
-    "Failed to load coupons.",
+    "The requested data is currently unavailable. Please try again shortly.",
   );
 }
 
@@ -78,7 +95,7 @@ export function generateCouponVoucher(input: {
       method: "POST",
       body: JSON.stringify(input),
     },
-    "Failed to generate coupon voucher.",
+    "Unable to create this record. No changes have been confirmed. Please try again.",
   );
 }
 
@@ -89,6 +106,6 @@ export function redeemCouponVoucher(couponId: string, recipientId: string) {
       method: "POST",
       body: JSON.stringify({ recipientId }),
     },
-    "Failed to redeem coupon voucher.",
+    "Changes couldn't be saved. Please retry.",
   );
 }

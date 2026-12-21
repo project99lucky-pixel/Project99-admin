@@ -88,7 +88,7 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
 
     if (!result.success) {
       setErrorMessage(
-        result.message ?? "Authentication failed. Check your credentials.",
+        result.message ?? "Invalid user ID or password. Please try again.",
       );
       setSubmitting(false);
       return;

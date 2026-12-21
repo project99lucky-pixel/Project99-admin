@@ -12,11 +12,14 @@ const API_BASE_URL = RAW_API_BASE_URL
 async function requestAdmins<T>(
   path: string,
   options?: RequestInit,
-  fallbackError = "Admin management request failed.",
+  fallbackError = "We couldn't complete this operation. Please try again.",
 ): Promise<AuthResult<T>> {
   try {
     if (!API_BASE_URL) {
-      throw new Error("Admin management API URL is not configured.");
+      return {
+        success: false,
+        message: "Connection lost. Check your network connection and retry.",
+      };
     }
 
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -32,7 +35,18 @@ async function requestAdmins<T>(
     const result = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 
     if (!response.ok || !result?.success) {
-      throw new Error(result?.message || fallbackError);
+      const safeMessage =
+        response.status === 401
+          ? "Your session has expired. Please sign in again to continue."
+          : response.status === 403
+            ? "You don't have permission to perform this action."
+            : response.status >= 500
+              ? fallbackError
+              : result?.message || fallbackError;
+      return {
+        success: false,
+        message: safeMessage,
+      };
     }
 
     return {
@@ -43,7 +57,10 @@ async function requestAdmins<T>(
   } catch (error) {
     return {
       success: false,
-      message: error instanceof Error ? error.message : fallbackError,
+      message:
+        error instanceof TypeError
+          ? "Connection lost. Check your network connection and retry."
+          : fallbackError,
     };
   }
 }
@@ -52,7 +69,7 @@ export function listManagedAdmins() {
   return requestAdmins<AdminManagementSnapshot>(
     "/api/admins",
     { method: "GET" },
-    "Failed to load regional admins.",
+    "Unable to load the administrator list. Please refresh the page.",
   );
 }
 
@@ -70,7 +87,7 @@ export function createRegionalAdminAccount(input: {
       method: "POST",
       body: JSON.stringify(input),
     },
-    "Failed to create regional admin.",
+    "Unable to create this record. No changes have been confirmed. Please try again.",
   );
 }
 
@@ -81,7 +98,7 @@ export function topUpRegionalAdminWallet(id: string, amountInr: number) {
       method: "POST",
       body: JSON.stringify({ amountInr }),
     },
-    "Failed to top-up admin wallet.",
+    "Changes couldn't be saved. Please retry.",
   );
 }
 
@@ -92,7 +109,7 @@ export function resetRegionalAdminPassword(id: string, newPassword: string) {
       method: "POST",
       body: JSON.stringify({ newPassword }),
     },
-    "Failed to reset regional admin password.",
+    "Changes couldn't be saved. Please retry.",
   );
 }
 
@@ -103,7 +120,7 @@ export function updateRegionalAdminStatus(id: string, isActive: boolean) {
       method: "PATCH",
       body: JSON.stringify({ isActive }),
     },
-    "Failed to update admin status.",
+    "Changes couldn't be saved. Please retry.",
   );
 }
 
@@ -117,6 +134,6 @@ export function resetSuperAdminPassword(input: {
       method: "POST",
       body: JSON.stringify(input),
     },
-    "Failed to update Super Admin password.",
+    "Changes couldn't be saved. Please retry.",
   );
 }

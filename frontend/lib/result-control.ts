@@ -13,11 +13,14 @@ const API_BASE_URL = RAW_API_BASE_URL
 async function requestResultControl(
   path: string,
   options?: RequestInit,
-  fallbackError = "Result Control request failed.",
+  fallbackError = "We couldn't complete this operation. Please try again.",
 ): Promise<AuthResult<ResultControlSnapshot>> {
   try {
     if (!API_BASE_URL) {
-      throw new Error("Result Control API URL is not configured.");
+      return {
+        success: false,
+        message: "Connection lost. Check your network connection and retry.",
+      };
     }
 
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -35,7 +38,18 @@ async function requestResultControl(
       .catch(() => null)) as ApiResponse<ResultControlSnapshot> | null;
 
     if (!response.ok || !result?.success || !result.data) {
-      throw new Error(result?.message || fallbackError);
+      const safeMessage =
+        response.status === 401
+          ? "Your session has expired. Please sign in again to continue."
+          : response.status === 403
+            ? "You don't have permission to perform this action."
+            : response.status >= 500
+              ? fallbackError
+              : result?.message || fallbackError;
+      return {
+        success: false,
+        message: safeMessage,
+      };
     }
 
     return {
@@ -46,7 +60,10 @@ async function requestResultControl(
   } catch (error) {
     return {
       success: false,
-      message: error instanceof Error ? error.message : fallbackError,
+      message:
+        error instanceof TypeError
+          ? "Connection lost. Check your network connection and retry."
+          : fallbackError,
     };
   }
 }
@@ -56,7 +73,7 @@ export function getResultControlSnapshot(gameId?: string) {
   return requestResultControl(
     `/api/result-control${query}`,
     { method: "GET" },
-    "Failed to load Result Control state.",
+    "The requested data is currently unavailable. Please try again shortly.",
   );
 }
 
@@ -70,7 +87,7 @@ export function updateFallbackStrategy(
       method: "PATCH",
       body: JSON.stringify({ gameId, strategy }),
     },
-    "Failed to update Auto-Fallback strategy.",
+    "Changes couldn't be saved. Please retry.",
   );
 }
 
@@ -86,6 +103,6 @@ export function pickWinningNumber(
       method: "POST",
       body: JSON.stringify({ gameId, roundId, winningNumber }),
     },
-    "Failed to set the winning number.",
+    "Changes couldn't be saved. Please retry.",
   );
 }

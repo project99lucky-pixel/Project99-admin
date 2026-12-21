@@ -8,11 +8,14 @@ const API_BASE_URL = RAW_API_BASE_URL
 async function requestPlayers(
   path: string,
   options?: RequestInit,
-  fallbackError = "Player management request failed.",
+  fallbackError = "We couldn't complete this operation. Please try again.",
 ): Promise<AuthResult<PlayersSnapshot>> {
   try {
     if (!API_BASE_URL) {
-      throw new Error("Player management API URL is not configured.");
+      return {
+        success: false,
+        message: "Connection lost. Check your network connection and retry.",
+      };
     }
 
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -30,7 +33,18 @@ async function requestPlayers(
       .catch(() => null)) as ApiResponse<PlayersSnapshot> | null;
 
     if (!response.ok || !result?.success || !result.data) {
-      throw new Error(result?.message || fallbackError);
+      const safeMessage =
+        response.status === 401
+          ? "Your session has expired. Please sign in again to continue."
+          : response.status === 403
+            ? "You don't have permission to perform this action."
+            : response.status >= 500
+              ? fallbackError
+              : result?.message || fallbackError;
+      return {
+        success: false,
+        message: safeMessage,
+      };
     }
 
     return {
@@ -41,7 +55,10 @@ async function requestPlayers(
   } catch (error) {
     return {
       success: false,
-      message: error instanceof Error ? error.message : fallbackError,
+      message:
+        error instanceof TypeError
+          ? "Connection lost. Check your network connection and retry."
+          : fallbackError,
     };
   }
 }
@@ -50,7 +67,7 @@ export function listManagedPlayers() {
   return requestPlayers(
     "/api/players",
     { method: "GET" },
-    "Failed to load players.",
+    "The requested data is currently unavailable. Please try again shortly.",
   );
 }
 
@@ -67,7 +84,7 @@ export function createManagedPlayer(input: {
       method: "POST",
       body: JSON.stringify(input),
     },
-    "Failed to create player profile.",
+    "Unable to create this record. No changes have been confirmed. Please try again.",
   );
 }
 
@@ -78,7 +95,7 @@ export function creditPlayerWallet(id: string, amountInr: number) {
       method: "POST",
       body: JSON.stringify({ amountInr }),
     },
-    "Failed to credit player wallet.",
+    "Changes couldn't be saved. Please retry.",
   );
 }
 
@@ -86,7 +103,7 @@ export function answerCreditRequest(id: string, approve: boolean) {
   return requestPlayers(
     `/api/players/credit-requests/${encodeURIComponent(id)}/${approve ? "approve" : "decline"}`,
     { method: "POST" },
-    "Failed to answer the request.",
+    "Changes couldn't be saved. Please retry.",
   );
 }
 
@@ -97,7 +114,7 @@ export function resetManagedPlayerPassword(id: string, newPassword: string) {
       method: "POST",
       body: JSON.stringify({ newPassword }),
     },
-    "Failed to reset player password.",
+    "Changes couldn't be saved. Please retry.",
   );
 }
 
@@ -108,6 +125,6 @@ export function updateManagedPlayerStatus(id: string, isActive: boolean) {
       method: "PATCH",
       body: JSON.stringify({ isActive }),
     },
-    "Failed to update player status.",
+    "Changes couldn't be saved. Please retry.",
   );
 }

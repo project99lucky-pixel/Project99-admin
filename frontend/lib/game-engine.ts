@@ -8,11 +8,14 @@ const API_BASE_URL = RAW_API_BASE_URL
 async function requestGameEngine(
   path: string,
   options?: RequestInit,
-  fallbackError = "Game Engine request failed.",
+  fallbackError = "We couldn't complete this operation. Please try again.",
 ): Promise<AuthResult<GameEngineSnapshot>> {
   try {
     if (!API_BASE_URL) {
-      throw new Error("Game Engine API URL is not configured.");
+      return {
+        success: false,
+        message: "Connection lost. Check your network connection and retry.",
+      };
     }
 
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -30,7 +33,18 @@ async function requestGameEngine(
       .catch(() => null)) as ApiResponse<GameEngineSnapshot> | null;
 
     if (!response.ok || !result?.success || !result.data) {
-      throw new Error(result?.message || fallbackError);
+      const safeMessage =
+        response.status === 401
+          ? "Your session has expired. Please sign in again to continue."
+          : response.status === 403
+            ? "You don't have permission to perform this action."
+            : response.status >= 500
+              ? fallbackError
+              : result?.message || fallbackError;
+      return {
+        success: false,
+        message: safeMessage,
+      };
     }
 
     return {
@@ -41,7 +55,10 @@ async function requestGameEngine(
   } catch (error) {
     return {
       success: false,
-      message: error instanceof Error ? error.message : fallbackError,
+      message:
+        error instanceof TypeError
+          ? "Connection lost. Check your network connection and retry."
+          : fallbackError,
     };
   }
 }
@@ -50,7 +67,7 @@ export function listGameEngineConfigs() {
   return requestGameEngine(
     "/api/game-engine",
     { method: "GET" },
-    "Failed to load game engine configuration.",
+    "The requested data is currently unavailable. Please try again shortly.",
   );
 }
 
@@ -68,7 +85,7 @@ export function updateGameEngineRules(
       method: "PATCH",
       body: JSON.stringify(rules),
     },
-    "Failed to save game rules.",
+    "Changes couldn't be saved. Please retry.",
   );
 }
 
@@ -79,7 +96,7 @@ export function setGamePausedState(gameId: string, isPaused: boolean) {
       method: "PATCH",
       body: JSON.stringify({ isPaused }),
     },
-    "Failed to update game pause status.",
+    "Changes couldn't be saved. Please retry.",
   );
 }
 
@@ -100,6 +117,6 @@ export function deployNewGame(input: {
       method: "POST",
       body: JSON.stringify(input),
     },
-    "Failed to deploy new game.",
+    "Unable to create this record. No changes have been confirmed. Please try again.",
   );
 }

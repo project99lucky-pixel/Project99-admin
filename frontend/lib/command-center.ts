@@ -12,9 +12,15 @@ const API_BASE_URL = RAW_API_BASE_URL
 export async function getCommandCenterSnapshot(
   gameId?: string,
 ): Promise<AuthResult<CommandCenterSnapshot>> {
+  const fallback =
+    "Unable to retrieve dashboard statistics. Please refresh and try again.";
+
   try {
     if (!API_BASE_URL) {
-      throw new Error("Command center API URL is not configured.");
+      return {
+        success: false,
+        message: "Connection lost. Check your network connection and retry.",
+      };
     }
 
     const query = gameId ? `?gameId=${encodeURIComponent(gameId)}` : "";
@@ -32,9 +38,18 @@ export async function getCommandCenterSnapshot(
       .catch(() => null)) as ApiResponse<CommandCenterSnapshot> | null;
 
     if (!response.ok || !result?.success || !result.data) {
-      throw new Error(
-        result?.message || "Failed to load Live Command Center data.",
-      );
+      const safeMessage =
+        response.status === 401
+          ? "Your session has expired. Please sign in again to continue."
+          : response.status === 403
+            ? "You don't have permission to perform this action."
+            : response.status >= 500
+              ? fallback
+              : result?.message || fallback;
+      return {
+        success: false,
+        message: safeMessage,
+      };
     }
 
     return {
@@ -45,9 +60,9 @@ export async function getCommandCenterSnapshot(
     return {
       success: false,
       message:
-        error instanceof Error
-          ? error.message
-          : "Failed to load Live Command Center data.",
+        error instanceof TypeError
+          ? "Connection lost. Check your network connection and retry."
+          : fallback,
     };
   }
 }

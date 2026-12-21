@@ -23,7 +23,9 @@ async function authRequest<T>(
   options: RequestInit = {},
 ): Promise<{ data: T; message: string | undefined }> {
   if (!API_BASE_URL) {
-    throw new AuthApiError("Authentication service URL is not configured.");
+    throw new AuthApiError(
+      "Connection lost. Check your network connection and retry.",
+    );
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -41,8 +43,13 @@ async function authRequest<T>(
     .catch(() => null)) as ApiResponse<T> | null;
 
   if (!response.ok || !result?.success) {
+    if (response.status >= 500) {
+      throw new AuthApiError(
+        "We couldn't complete this operation. Please try again.",
+      );
+    }
     throw new AuthApiError(
-      result?.message || "Something went wrong. Please try again.",
+      result?.message || "Something went wrong while processing your request. Please try again.",
     );
   }
 
@@ -72,7 +79,12 @@ export async function loginAdmin(
   } catch (error) {
     return {
       success: false,
-      message: error instanceof Error ? error.message : "Login failed.",
+      message:
+        error instanceof AuthApiError
+          ? error.message
+          : error instanceof TypeError
+            ? "Connection lost. Check your network connection and retry."
+            : "Unable to sign in right now. Please try again.",
     };
   }
 }
@@ -130,7 +142,12 @@ export async function logoutAdmin(): Promise<AuthResult<null>> {
   } catch (error) {
     return {
       success: false,
-      message: error instanceof Error ? error.message : "Logout failed.",
+      message:
+        error instanceof AuthApiError
+          ? error.message
+          : error instanceof TypeError
+            ? "Connection lost. Check your network connection and retry."
+            : "Unable to sign out right now. Please try again.",
     };
   }
 }
@@ -153,9 +170,11 @@ export async function requestPasswordReset(
     return {
       success: false,
       message:
-        error instanceof Error
+        error instanceof AuthApiError
           ? error.message
-          : "Password reset request failed.",
+          : error instanceof TypeError
+            ? "Connection lost. Check your network connection and retry."
+            : "Unable to submit your recovery request. Please try again.",
     };
   }
 }
@@ -178,7 +197,11 @@ export async function completePasswordReset(
     return {
       success: false,
       message:
-        error instanceof Error ? error.message : "Password reset failed.",
+        error instanceof AuthApiError
+          ? error.message
+          : error instanceof TypeError
+            ? "Connection lost. Check your network connection and retry."
+            : "Unable to update your password. Please try again.",
     };
   }
 }

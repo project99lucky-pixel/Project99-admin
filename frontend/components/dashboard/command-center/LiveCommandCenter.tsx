@@ -36,7 +36,10 @@ export function LiveCommandCenter({
         setSnapshot(result.data);
         setError(null);
       } else {
-        setError(result.message ?? "Unable to load Live Command Center.");
+        setError(
+          result.message ??
+            "Unable to retrieve dashboard statistics. Please refresh and try again.",
+        );
       }
       setLoading(false);
       setRefreshing(false);

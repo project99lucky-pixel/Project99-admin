@@ -87,7 +87,9 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
       setSnapshot(res.data);
       setError(null);
     } else {
-      setError(res.message ?? "Unable to load Financial Ledger.");
+      setError(
+        res.message ?? "Transaction records couldn't be retrieved at the moment.",
+      );
     }
     setLoading(false);
   }, []);
@@ -111,7 +113,7 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
     setError(null);
     const res = await downloadLedgerCsv(selectedScope, appliedQuery);
     if (!res.success) {
-      setError(res.message ?? "CSV export failed.");
+      setError(res.message ?? "Export could not be generated. Please try again.");
     }
     setExporting(false);
   }

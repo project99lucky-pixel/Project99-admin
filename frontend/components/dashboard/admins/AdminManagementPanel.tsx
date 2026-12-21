@@ -84,7 +84,9 @@ export function AdminManagementPanel({ admin }: AdminManagementPanelProps) {
     } else {
       setFeedback({
         kind: "error",
-        text: res.message ?? "Unable to load regional admins.",
+        text:
+          res.message ??
+          "Unable to load the administrator list. Please refresh the page.",
       });
     }
     setLoading(false);

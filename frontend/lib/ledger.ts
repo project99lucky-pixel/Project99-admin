@@ -13,9 +13,14 @@ export async function getLedgerAndAuditSnapshot(
   scope?: string,
   q?: string,
 ): Promise<AuthResult<LedgerAndAuditSnapshot>> {
+  const fallback = "Transaction records couldn't be retrieved at the moment.";
+
   try {
     if (!API_BASE_URL) {
-      throw new Error("Ledger API URL is not configured.");
+      return {
+        success: false,
+        message: "Connection lost. Check your network connection and retry.",
+      };
     }
 
     const params = new URLSearchParams();
@@ -40,9 +45,18 @@ export async function getLedgerAndAuditSnapshot(
       .catch(() => null)) as ApiResponse<LedgerAndAuditSnapshot> | null;
 
     if (!response.ok || !result?.success || !result.data) {
-      throw new Error(
-        result?.message || "Failed to load Financial Ledger & Audit Trail.",
-      );
+      const safeMessage =
+        response.status === 401
+          ? "Your session has expired. Please sign in again to continue."
+          : response.status === 403
+            ? "You don't have permission to perform this action."
+            : response.status >= 500
+              ? fallback
+              : result?.message || fallback;
+      return {
+        success: false,
+        message: safeMessage,
+      };
     }
 
     return {
@@ -53,9 +67,9 @@ export async function getLedgerAndAuditSnapshot(
     return {
       success: false,
       message:
-        error instanceof Error
-          ? error.message
-          : "Failed to load Financial Ledger & Audit Trail.",
+        error instanceof TypeError
+          ? "Connection lost. Check your network connection and retry."
+          : fallback,
     };
   }
 }
@@ -64,9 +78,14 @@ export async function downloadLedgerCsv(
   scope?: string,
   q?: string,
 ): Promise<{ success: boolean; message?: string }> {
+  const exportFallback = "Export could not be generated. Please try again.";
+
   try {
     if (!API_BASE_URL) {
-      throw new Error("Ledger API URL is not configured.");
+      return {
+        success: false,
+        message: "Connection lost. Check your network connection and retry.",
+      };
     }
 
     const params = new URLSearchParams();
@@ -84,7 +103,13 @@ export async function downloadLedgerCsv(
     );
 
     if (!response.ok) {
-      throw new Error("Failed to export ledger CSV.");
+      return {
+        success: false,
+        message:
+          response.status === 401
+            ? "Your session has expired. Please sign in again to continue."
+            : exportFallback,
+      };
     }
 
     const blob = await response.blob();
@@ -106,7 +131,9 @@ export async function downloadLedgerCsv(
     return {
       success: false,
       message:
-        error instanceof Error ? error.message : "Failed to export CSV.",
+        error instanceof TypeError
+          ? "Connection lost. Check your network connection and retry."
+          : exportFallback,
     };
   }
 }
