@@ -146,7 +146,7 @@ export function GameEngineCard({
             Lots / Round
           </span>
           <span className="font-mono text-label-lg font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-            {game.lotsPerRound} Per Player
+            As Per Player
           </span>
         </div>
       </div>
