@@ -19,6 +19,7 @@ export function createWithdrawalsRouter(
 
   router.get("/", controller.listQueue);
   router.post("/:id/approve", controller.approveRequest);
+  router.post("/:id/pay", controller.payRedeemCode);
   router.post("/:id/reject", controller.rejectRequest);
   router.post("/:id/verify-code", controller.verifyCodeAndDeduct);
 

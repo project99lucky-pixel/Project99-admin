@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KeyRound, ShieldAlert, X } from "lucide-react";
+import { Banknote, KeyRound, ShieldAlert, X } from "lucide-react";
 import type { WithdrawalQueueItem } from "@/lib/types";
 import { formatINR } from "@/lib/utils";
 
@@ -175,6 +175,94 @@ export function VerifyCodeModal({
   );
 }
 
+interface PayCodeModalProps {
+  item: WithdrawalQueueItem | null;
+  submitting: boolean;
+  error: string | null;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+/** Paying cash for a redeem code: the admin compares it with the one on the player's phone first. */
+export function PayCodeModal({
+  item,
+  submitting,
+  error,
+  onClose,
+  onConfirm,
+}: PayCodeModalProps) {
+  useEffect(() => {
+    if (!item) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [item, onClose]);
+
+  if (!item) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pay redeem code"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-md rounded-2xl glass-panel border border-gold-border/60 shadow-2xl bg-surface p-5 flex flex-col gap-4">
+        <div className="flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-xl bg-accent-container/80 border border-gold-border/60 flex items-center justify-center text-amber-800 dark:text-accent">
+            <Banknote className="size-4" aria-hidden="true" />
+          </span>
+          <h3 className="font-title text-title-md text-on-surface">
+            Pay {formatINR(item.amountInr)} in cash?
+          </h3>
+        </div>
+        <p className="text-center font-mono text-display-lg-mobile font-bold tracking-widest text-amber-600 dark:text-accent">
+          {item.requestCode}
+        </p>
+        <p className="font-body text-body-md text-on-surface-variant">
+          Check that this is the code on{" "}
+          <strong className="text-on-surface">
+            {item.player.name} ({item.player.playerCode})
+          </strong>
+          &apos;s phone. The amount has already left their wallet. This can&apos;t
+          be undone.
+        </p>
+        {error && (
+          <p
+            role="alert"
+            className="font-body text-label-md text-rose-700 dark:text-rose-400"
+          >
+            {error}
+          </p>
+        )}
+        <div className="flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl border border-outline-variant text-on-surface-variant hover:text-on-surface font-body text-label-md font-semibold cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={onConfirm}
+            className="px-4 py-2 rounded-xl bg-accent text-on-accent clay-btn-yellow font-body text-label-md font-bold cursor-pointer disabled:opacity-55"
+          >
+            {submitting ? "Saving..." : "Cash Paid"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface RejectWithdrawalModalProps {
   item: WithdrawalQueueItem | null;
   submitting: boolean;
@@ -253,8 +341,9 @@ export function RejectWithdrawalModal({
           <p className="font-body text-body-md text-on-surface-variant">
             Rejecting <strong className="text-on-surface">{item.requestCode}</strong>{" "}
             for <strong className="text-on-surface">{item.player.name}</strong>{" "}
-            leaves their wallet balance ({formatINR(item.player.walletBalanceInr)})
-            unchanged.
+            {item.payoutMethod === "REDEEM_CODE"
+              ? `gives ${formatINR(item.amountInr)} back to their wallet.`
+              : `leaves their wallet balance (${formatINR(item.player.walletBalanceInr)}) unchanged.`}
           </p>
 
           <div className="flex flex-col gap-1.5">

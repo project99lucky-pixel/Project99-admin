@@ -115,7 +115,8 @@ export const drizzleResultsWinnersRepository: ResultsWinnersRepository = {
       .where(
         and(eq(drawRounds.gameId, gameId), ne(drawRounds.status, "FINALIZED")),
       )
-      .orderBy(desc(drawRounds.roundNumber))
+      // two rounds can be open (the next one takes bets while this one shows its result): the earlier first
+      .orderBy(asc(drawRounds.roundNumber))
       .limit(1);
     if (activeRound) {
       return activeRound;

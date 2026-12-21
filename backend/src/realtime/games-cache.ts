@@ -25,11 +25,19 @@ export function createCachedGames(service: PublicGamesService, maxAgeMs = 2000) 
     loading = null;
   });
 
+  /** A round has ended since the snapshot was built, so the next one is the running round now. */
+  const roundEnded = (c: { at: number; data: PublicGamesDTO }, now: number) =>
+    c.data.games.some((g) => {
+      const end = g.round ? Date.parse(g.round.closesAt) : Infinity;
+      return end > c.at && end <= now;
+    });
+
   const stamp = (data: PublicGamesDTO): PublicGamesDTO => ({ ...data, serverTime: new Date().toISOString() });
 
   return {
     async getGames(): Promise<PublicGamesDTO> {
-      if (cached && Date.now() - cached.at < maxAgeMs) return stamp(cached.data);
+      const now = Date.now();
+      if (cached && now - cached.at < maxAgeMs && !roundEnded(cached, now)) return stamp(cached.data);
       if (!loading) {
         const gen = generation;
         const load = service.getGames().then((data) => {

@@ -95,6 +95,14 @@ export function approveWithdrawalRequest(id: string) {
   );
 }
 
+export function payRedeemCode(id: string) {
+  return requestWithdrawals(
+    `/api/withdrawals/${encodeURIComponent(id)}/pay`,
+    { method: "POST" },
+    "Failed to mark the code as paid.",
+  );
+}
+
 export function rejectWithdrawalRequest(id: string, reason?: string) {
   return requestWithdrawals(
     `/api/withdrawals/${encodeURIComponent(id)}/reject`,

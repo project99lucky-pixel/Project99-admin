@@ -95,7 +95,7 @@ Neon PostgreSQL (Drizzle ORM)
 - `GET /api/result-control?gameId=...` computes real-time exposure, phase (`BETTING_OPEN_LOCKED`, `FINAL_COUNTDOWN`, `FINALIZED`), server-synced countdown seconds, and `Recent Round Results History`. If an active round reaches `00:00` (`closesAt <= now`), `result-control.service.ts` automatically executes `finalizeRoundAutoFallback` using the game's configured `fallback_strategy` (`random_profitable`, `highest_profit`, or `lowest_payout`).
 - `DEMO_MODE` (`.env`) decides how numbers are chosen. `true`: play credits only; the admin may pick the number, the player app says so, and withdrawals are refused. `false` (default): picks are refused and every result is a uniform random draw (`crypto.randomInt`).
 - `PATCH /api/result-control/fallback-strategy` persists the fallback strategy on `games`.
-- `POST /api/result-control/pick` `{ gameId, roundId, winningNumber | null }` sets, changes or clears the pick until the result is announced (`bettingClosesAt + games.result_delay_seconds`). The round engine then finalizes the round and, in one transaction, pays every winning bet, records winners and writes the ledger. The next round opens at `closesAt`.
+- `POST /api/result-control/pick` `{ gameId, roundId, winningNumber | null }` sets, changes or clears the pick until the result is announced (`bettingClosesAt + games.result_delay_seconds`). The round engine then finalizes the round and, in one transaction, pays every winning bet, records winners and writes the ledger. The next round opens for bets when betting closes on the running one (`nextRound` in the public feed); its own betting runs until a full betting time after that round's `closesAt`.
 - Player app: `POST /api/player/login`, `GET /api/player/me`, `POST /api/player/bets`, `POST /api/player/logout` (Bearer token). `npm run db:setup-demo` sets the demo timings and creates the demo player.
 
 ### 4.4 Results & Winners (`/api/results-winners/*`)
@@ -108,6 +108,8 @@ Neon PostgreSQL (Drizzle ORM)
   1. `POST /api/withdrawals/:id/approve`: Validates `status === "REQUESTED"` and sufficient player wallet balance, generates a random 6-digit code, stores `hashToken(id + ":" + code)` in `secret_code_hash`, and transitions status to `PENDING_VERIFICATION` without deducting the wallet yet. (`devVerificationCode` preview is returned only when `NODE_ENV !== "production"`.)
   2. `POST /api/withdrawals/:id/verify-code`: Constant-time compares the submitted code (`crypto.timingSafeEqual`, max 5 attempts), then inside a Drizzle transaction atomically verifies `players.wallet_balance_inr >= amountInr`, deducts the wallet balance, marks `status = "COMPLETED"`, and clears `secret_code_hash`.
   3. `POST /api/withdrawals/:id/reject`: Moves `REQUESTED` or `PENDING_VERIFICATION` to `REJECTED` with an optional reason, leaving the player's wallet untouched.
+
+- **Redeem codes** (cash out in the player app): `POST /api/player/cash-outs` takes the amount off the wallet and adds a row with `payout_method = "REDEEM_CODE"`, whose `request_code` is the code the player shows (one active code per player; `GET /api/player/cash-outs` lists them, `POST /api/player/cash-outs/cancel` gives the money back). In the queue, `POST /api/withdrawals/:id/pay` marks it paid (ledger + audit log) and `/reject` returns the amount to the wallet. Making and paying codes is refused when `DEMO_MODE=true`.
 
 ### 4.6 Admin Management (`/api/admins/*`, Super Admin Only)
 - `GET /api/admins` lists Regional Admins (`role = "regional"`) with live `assignedPlayersCount` derived from `players` and `walletBalanceInr`.
@@ -122,6 +124,7 @@ Neon PostgreSQL (Drizzle ORM)
 - `POST /api/players` provisions a player with `playerCode` (`User ID`), `name`, Argon2id `password_hash`, `assignedAdminId`, and `initialDepositInr` (deducted atomically from the Regional Admin's wallet when created by a Regional Admin).
 - `POST /api/players/:id/credit`, `POST /api/players/:id/reset-password`, and `PATCH /api/players/:id/status` (`Ban` / `Unban`) enforce ownership and Regional Admin wallet bounds.
 
+- **Cancelling bets**: `POST /api/player/bets/cancel` (`{ ids }`, the app's bet ids) deletes the bets, returns the stakes to the wallet and takes them off `round_number_stakes`, only while betting on their round is open.
 - **Wallet requests**: players ask for credit from the app (`GET`/`POST /api/player/credit-requests`, `POST /api/player/credit-requests/cancel`), one open request each. Pending ones come with `GET /api/players` as `creditRequests`, scoped like the players. `POST /api/players/credit-requests/:id/approve` credits the wallet once (deducted from a Regional Admin's own wallet); `/decline` changes no money. Both write the audit log.
 
 ### 4.8 Coupons Hub (`/api/coupons/*`)

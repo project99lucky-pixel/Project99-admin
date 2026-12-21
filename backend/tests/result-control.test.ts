@@ -15,12 +15,13 @@ import {
   createAuthService,
   type AuthRepository,
 } from "../src/services/auth.service.js";
-import { createCommandCenterService } from "../src/services/command-center.service.js";
+import { computeRoundExposure, createCommandCenterService } from "../src/services/command-center.service.js";
 import { createPlatformService } from "../src/services/platform.service.js";
 import {
   createResultControlService,
   type ResultControlRepository,
   type ResultControlSnapshotDTO,
+  selectFallbackWinningNumber,
 } from "../src/services/result-control.service.js";
 import { hashPassword } from "../src/utils/crypto.js";
 
@@ -426,4 +427,23 @@ test("Result Control API enforces super admin role, fallback strategy, and the d
     }
     assert.ok(seen.size > 5, "numbers vary");
   });
+});
+
+test("auto-fallback spreads results over all equally good numbers instead of always taking 0", () => {
+  const game = { minNumber: 0, maxNumber: 9, payoutMultiplier: 9 };
+  const draw = (stakes: RoundNumberStakeRecord[], strategy: "highest_profit" | "lowest_payout" | "random_profitable") => {
+    const { numberExposure } = computeRoundExposure(game, stakes);
+    return new Set(Array.from({ length: 1000 }, () => selectFallbackWinningNumber(numberExposure, strategy)?.numberValue));
+  };
+  const stake = (numberValue: number, totalStakeInr: number) =>
+    ({ numberValue, totalStakeInr, betCount: 1 }) as RoundNumberStakeRecord;
+
+  for (const strategy of ["highest_profit", "lowest_payout", "random_profitable"] as const) {
+    assert.equal(draw([], strategy).size, 10, `${strategy}: every number comes up when there are no bets`);
+  }
+  for (const strategy of ["highest_profit", "lowest_payout"] as const) {
+    const drawn = draw([stake(0, 100), stake(4, 50)], strategy);
+    assert.equal(drawn.size, 8, `${strategy}: any number without a bet`);
+    assert.ok(!drawn.has(0) && !drawn.has(4));
+  }
 });

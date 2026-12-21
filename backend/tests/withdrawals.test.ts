@@ -264,6 +264,15 @@ test("Withdrawals API allows Super Admin globally and scopes Regional Admin to a
       w.updatedAt = input.now;
       return w;
     },
+    async markCodePaid(input) {
+      const w = withdrawalList.find(
+        (row) => row.id === input.id && row.status === "REQUESTED",
+      );
+      if (!w) return null;
+      w.status = "COMPLETED";
+      w.settledAt = input.now;
+      return w;
+    },
     async markRejected(input) {
       const w = withdrawalList.find(
         (row) =>
@@ -497,5 +506,33 @@ test("Withdrawals API allows Super Admin globally and scopes Regional Admin to a
     const rejBody = (await rejRes.json()) as { data: WithdrawalsSnapshotDTO };
     assert.equal(rejBody.data.summary.rejectedCount, 1);
     assert.equal(player2.walletBalanceInr, 7200);
+  });
+
+  await t.test("A redeem code is paid once, never approved, and never in demo mode", async () => {
+    const id = crypto.randomUUID();
+    withdrawalList.push({
+      ...withdrawalList[0]!,
+      id,
+      requestCode: "K7QM-4TXB",
+      status: "REQUESTED",
+      payoutMethod: "REDEEM_CODE",
+      payoutDestination: "In person",
+      rejectedAt: null,
+      rejectionReason: null,
+    });
+    const post = (path: string) =>
+      fetch(`${baseUrl}/api/withdrawals/${id}/${path}`, {
+        method: "POST",
+        headers: { Cookie: superCookie },
+      });
+    const demo = createWithdrawalsService(wdRepo, true);
+    assert.equal((await demo.payRedeemCode(id, superAdmin.id)).ok, false);
+    assert.equal((await post("approve")).status, 409);
+    const paid = await post("pay");
+    assert.equal(paid.status, 200);
+    const body = (await paid.json()) as { data: WithdrawalsSnapshotDTO };
+    assert.equal(body.data.items.find((i) => i.id === id)?.status, "COMPLETED");
+    assert.equal(player1.walletBalanceInr, 14500); // it left the wallet when the code was made
+    assert.equal((await post("pay")).status, 409);
   });
 });

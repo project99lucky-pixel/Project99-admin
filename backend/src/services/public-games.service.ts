@@ -56,6 +56,8 @@ export interface PublicGameDTO {
   isPaused: boolean;
   /** null between rounds (closed hours, paused, or the next round is about to open) */
   round: PublicRoundDTO | null;
+  /** already open for bets while `round` shows its result; null before that */
+  nextRound: PublicRoundDTO | null;
   /** newest first */
   results: PublicResultDTO[];
 }
@@ -75,8 +77,8 @@ export interface PublicGamesDTO {
 
 export interface PublicGamesRepository {
   listActiveGames(): Promise<GameRecord[]>;
-  /** the round whose time is not up yet, its result announced or not */
-  findOpenRound(gameId: string, now: Date): Promise<DrawRoundRecord | null>;
+  /** the rounds whose time is not up yet, result announced or not: the running one, then the next if it is open */
+  listOpenRounds(gameId: string, now: Date): Promise<DrawRoundRecord[]>;
   listFinalizedRounds(gameId: string, limit: number): Promise<DrawRoundRecord[]>;
 }
 
@@ -89,8 +91,8 @@ export const drizzlePublicGamesRepository: PublicGamesRepository = {
       .orderBy(asc(games.createdAt), asc(games.id));
   },
 
-  async findOpenRound(gameId: string, now: Date) {
-    const [round] = await db
+  async listOpenRounds(gameId: string, now: Date) {
+    return db
       .select()
       .from(drawRounds)
       .where(
@@ -99,9 +101,8 @@ export const drizzlePublicGamesRepository: PublicGamesRepository = {
           or(ne(drawRounds.status, "FINALIZED"), gt(drawRounds.closesAt, now)),
         ),
       )
-      .orderBy(desc(drawRounds.roundNumber))
-      .limit(1);
-    return round ?? null;
+      .orderBy(asc(drawRounds.roundNumber))
+      .limit(2);
   },
 
   async listFinalizedRounds(gameId: string, limit: number) {
@@ -115,6 +116,17 @@ export const drizzlePublicGamesRepository: PublicGamesRepository = {
 };
 
 const RESULTS_PER_GAME = 10;
+
+function toRoundDTO(game: GameRecord, round: DrawRoundRecord): PublicRoundDTO {
+  return {
+    roundNumber: round.roundNumber,
+    roundCode: round.roundCode ?? `R-${round.roundNumber}`,
+    opensAt: round.opensAt.toISOString(),
+    bettingClosesAt: bettingClosesAt(game, round).toISOString(),
+    resultAt: resultAt(game, round).toISOString(),
+    closesAt: round.closesAt.toISOString(),
+  };
+}
 
 export function createPublicGamesService(
   repo: PublicGamesRepository = drizzlePublicGamesRepository,
@@ -133,8 +145,8 @@ export function createPublicGamesService(
 
       const gameDTOs = await Promise.all(
         gameRows.map(async (game): Promise<PublicGameDTO> => {
-          const [open, finalized] = await Promise.all([
-            repo.findOpenRound(game.id, now),
+          const [[open, next], finalized] = await Promise.all([
+            repo.listOpenRounds(game.id, now),
             repo.listFinalizedRounds(game.id, RESULTS_PER_GAME),
           ]);
           return {
@@ -149,16 +161,8 @@ export function createPublicGamesService(
             roundDurationSeconds: game.roundDurationSeconds,
             countdownWindowSeconds: game.countdownWindowSeconds,
             isPaused: game.isPaused,
-            round: open
-              ? {
-                  roundNumber: open.roundNumber,
-                  roundCode: open.roundCode ?? `R-${open.roundNumber}`,
-                  opensAt: open.opensAt.toISOString(),
-                  bettingClosesAt: bettingClosesAt(game, open).toISOString(),
-                  resultAt: resultAt(game, open).toISOString(),
-                  closesAt: open.closesAt.toISOString(),
-                }
-              : null,
+            round: open ? toRoundDTO(game, open) : null,
+            nextRound: next ? toRoundDTO(game, next) : null,
             results: finalized
               .filter((r) => r.winningNumber !== null)
               .map((r) => ({

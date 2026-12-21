@@ -4,6 +4,7 @@ import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import {
   players,
+  REDEEM_CODE,
   withdrawalRequests,
   type PlayerRecord,
   type WithdrawalRequestRecord,
@@ -68,6 +69,13 @@ export interface WithdrawalsRepository {
     adminId: string;
     now: Date;
   }): Promise<WithdrawalRequestRecord | null>;
+  /** A redeem code (its amount has already left the wallet) paid in cash. Null when it is no longer active. */
+  markCodePaid(input: {
+    id: string;
+    adminId: string;
+    now: Date;
+  }): Promise<WithdrawalRequestRecord | null>;
+  /** Also gives a redeem code's amount back to the wallet. */
   markRejected(input: {
     id: string;
     adminId: string;
@@ -133,28 +141,59 @@ export const drizzleWithdrawalsRepository: WithdrawalsRepository = {
     return updated ?? null;
   },
 
-  async markRejected(input) {
+  async markCodePaid(input) {
     const [updated] = await db
       .update(withdrawalRequests)
       .set({
-        status: "REJECTED",
-        secretCodeHash: null,
-        rejectedByAdminId: input.adminId,
-        rejectedAt: input.now,
-        rejectionReason: input.reason,
+        status: "COMPLETED",
+        settledByAdminId: input.adminId,
+        settledAt: input.now,
         updatedAt: input.now,
       })
       .where(
         and(
           eq(withdrawalRequests.id, input.id),
-          inArray(withdrawalRequests.status, [
-            "REQUESTED",
-            "PENDING_VERIFICATION",
-          ]),
+          eq(withdrawalRequests.payoutMethod, REDEEM_CODE),
+          eq(withdrawalRequests.status, "REQUESTED"),
         ),
       )
       .returning();
     return updated ?? null;
+  },
+
+  async markRejected(input) {
+    return db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(withdrawalRequests)
+        .set({
+          status: "REJECTED",
+          secretCodeHash: null,
+          rejectedByAdminId: input.adminId,
+          rejectedAt: input.now,
+          rejectionReason: input.reason,
+          updatedAt: input.now,
+        })
+        .where(
+          and(
+            eq(withdrawalRequests.id, input.id),
+            inArray(withdrawalRequests.status, [
+              "REQUESTED",
+              "PENDING_VERIFICATION",
+            ]),
+          ),
+        )
+        .returning();
+      if (updated?.payoutMethod === REDEEM_CODE) {
+        await tx
+          .update(players)
+          .set({
+            walletBalanceInr: sql`${players.walletBalanceInr} + ${updated.amountInr}`,
+            updatedAt: input.now,
+          })
+          .where(eq(players.id, updated.playerId));
+      }
+      return updated ?? null;
+    });
   },
 
   async incrementVerificationAttempts(id: string) {
@@ -385,6 +424,14 @@ export function createWithdrawalsService(
         };
       }
 
+      if (existing.withdrawal.payoutMethod === REDEEM_CODE) {
+        return {
+          ok: false,
+          status: 409,
+          message: "A redeem code is paid, not approved.",
+        };
+      }
+
       if (existing.player.walletBalanceInr < existing.withdrawal.amountInr) {
         return {
           ok: false,
@@ -416,6 +463,43 @@ export function createWithdrawalsService(
         ok: true,
         data,
         ...(!env.isProduction ? { devVerificationCode: secretCode } : {}),
+      };
+    },
+
+    /** The player showed their redeem code and got the cash. */
+    async payRedeemCode(
+      withdrawalId: string,
+      adminId: string,
+      now: Date = new Date(),
+    ): Promise<
+      | {
+          ok: true;
+          data: WithdrawalsSnapshotDTO;
+          paid: { code: string; amountInr: number; player: PlayerRecord };
+        }
+      | { ok: false; status: 404 | 409; message: string }
+    > {
+      if (demoMode) return demoRefusal;
+      const existing = await repo.findWithPlayerById(withdrawalId);
+      if (!existing || existing.withdrawal.payoutMethod !== REDEEM_CODE) {
+        return { ok: false, status: 404, message: "Redeem code not found." };
+      }
+      const paid = await repo.markCodePaid({ id: withdrawalId, adminId, now });
+      if (!paid) {
+        return {
+          ok: false,
+          status: 409,
+          message: "This code is no longer active: it was paid, rejected or cancelled.",
+        };
+      }
+      return {
+        ok: true,
+        data: await buildSnapshot("ALL"),
+        paid: {
+          code: paid.requestCode,
+          amountInr: paid.amountInr,
+          player: existing.player,
+        },
       };
     },
 

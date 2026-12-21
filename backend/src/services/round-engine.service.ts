@@ -14,16 +14,17 @@ import {
   createResultControlService,
   type ResultControlService,
 } from "./result-control.service.js";
-import { resultAt } from "../utils/game-rules.js";
+import { bettingClosesAt, resultAt } from "../utils/game-rules.js";
 import { emitLive } from "../realtime/events.js";
 
 /**
  * Keeps every active game's rounds running without anyone watching the admin panel:
  *   - when a round's result is due it is announced and its bets are paid (the same code the Result
  *     Control screen runs), and
- *   - when that round's full time is up (the app shows the result until then) the next round opens,
- *     but only while the platform is OPEN (inside operating hours, not paused) and the game itself
- *     is not paused.
+ *   - the moment a round's betting closes the next round opens for bets, so a player who walks in while a
+ *     result is being shown can play at once. Its betting closes a full betting time after the running round
+ *     ends, so players who watched the result get their whole betting time too. Rounds only open while the
+ *     platform is OPEN (inside operating hours, not paused) and the game itself is not paused.
  *
  * `server.ts` runs `tick()` on an interval, and also exactly when the next result or round is due (so a result
  * is out the moment its time comes, not up to an interval later); the public API also calls it before
@@ -32,7 +33,10 @@ import { emitLive } from "../realtime/events.js";
 
 export interface RoundEngineRepository {
   listActiveGames(): Promise<GameRecord[]>;
+  /** The earliest round still waiting for its result, else the last one played. */
   findLatestRound(gameId: string): Promise<DrawRoundRecord | null>;
+  /** The round with the highest number, finalized or not. */
+  findNewestRound(gameId: string): Promise<DrawRoundRecord | null>;
   insertRound(input: {
     gameId: string;
     roundNumber: number;
@@ -56,9 +60,12 @@ export const drizzleRoundEngineRepository: RoundEngineRepository = {
       .select()
       .from(drawRounds)
       .where(and(eq(drawRounds.gameId, gameId), ne(drawRounds.status, "FINALIZED")))
-      .orderBy(desc(drawRounds.roundNumber))
+      .orderBy(asc(drawRounds.roundNumber))
       .limit(1);
-    if (open) return open;
+    return open ?? this.findNewestRound(gameId);
+  },
+
+  async findNewestRound(gameId: string) {
     const [latest] = await db
       .select()
       .from(drawRounds)
@@ -78,6 +85,9 @@ export const drizzleRoundEngineRepository: RoundEngineRepository = {
     return round ?? null;
   },
 };
+
+/** A round opened this soon after it was due counts as on time, so the engine's delay never eats into betting. */
+const ON_TIME_MS = 10_000;
 
 /** "Lucky Dice" → "LD", "Lucky 36" → "L36". */
 function roundPrefix(gameName: string): string {
@@ -117,6 +127,7 @@ export function createRoundEngine(
     let changed = false;
     let paid = false;
     const due = (at: Date) => {
+      if (at.getTime() <= now.getTime()) return; // overdue and still not done: the interval tries again
       nextDue = Math.min(nextDue, at.getTime());
     };
 
@@ -124,37 +135,46 @@ export function createRoundEngine(
     for (const game of gameRows) {
       let latest = await repo.findLatestRound(game.id);
 
-      // result due: Result Control announces it and pays the bets
-      if (latest && latest.status !== "FINALIZED" && resultAt(game, latest).getTime() <= now.getTime()) {
+      // result due: Result Control announces it and pays the bets (after downtime two rounds can be due)
+      for (let i = 0; i < 2; i++) {
+        if (!latest || latest.status === "FINALIZED" || resultAt(game, latest).getTime() > now.getTime()) break;
+        const dueId: string = latest.id;
         await resultControl.getState(game.id, now);
         latest = await repo.findLatestRound(game.id);
-        if (latest?.status === "FINALIZED") {
-          changed = true;
-          paid = true;
-        }
+        if (latest?.id === dueId && latest.status !== "FINALIZED") break;
+        changed = true;
+        paid = true;
       }
       if (latest && latest.status !== "FINALIZED") due(resultAt(game, latest));
-      else if (latest && status.isOpen && !game.isPaused) due(latest.closesAt);
+      if (!status.isOpen || game.isPaused) continue;
 
-      const needsRound =
-        !latest ||
-        (latest.status === "FINALIZED" &&
-          latest.closesAt.getTime() <= now.getTime());
-      if (!needsRound || !status.isOpen || game.isPaused) continue;
+      const newest = await repo.findNewestRound(game.id);
+      const durationMs = game.roundDurationSeconds * 1000;
+      if (newest) {
+        const locksAt = bettingClosesAt(game, newest);
+        due(locksAt);
+        due(newest.closesAt);
+        // never more than one round ahead, whatever the game's timings
+        if (locksAt > now || newest.closesAt.getTime() - now.getTime() > durationMs) continue;
+      }
 
-      // back to back with the last round, so the engine's interval never eats into betting time
-      const gapMs = latest ? now.getTime() - latest.closesAt.getTime() : Infinity;
-      const opensAt = latest && gapMs < 10_000 ? latest.closesAt : now;
-      const roundNumber = (latest?.roundNumber ?? 0) + 1;
+      const onTime = (at: Date) => at <= now && now.getTime() - at.getTime() < ON_TIME_MS;
+      const opensAt = newest
+        ? ([bettingClosesAt(game, newest), newest.closesAt].find(onTime) ?? now)
+        : now;
+      // back to back with the round before it
+      const startsAt = newest && (newest.closesAt > now || onTime(newest.closesAt)) ? newest.closesAt : now;
+      const roundNumber = (newest?.roundNumber ?? 0) + 1;
       const inserted = await repo.insertRound({
         gameId: game.id,
         roundNumber,
         roundCode: `${roundPrefix(game.name)}-${dateStamp(now, status.timezone)}-${String(roundNumber).padStart(2, "0")}`,
         opensAt,
-        closesAt: new Date(opensAt.getTime() + game.roundDurationSeconds * 1000),
+        closesAt: new Date(startsAt.getTime() + durationMs),
       });
       if (inserted) {
         changed = true;
+        due(bettingClosesAt(game, inserted));
         due(resultAt(game, inserted));
       }
     }

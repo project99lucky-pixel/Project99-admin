@@ -36,6 +36,12 @@ export const players = pgTable("players", {
     .notNull(),
 });
 
+/**
+ * `payoutMethod` of a cash-out made in the player app. Its `requestCode` is the redeem code the player shows, and the
+ * amount left the wallet when the code was made: paying it moves no money, rejecting or cancelling it gives it back.
+ */
+export const REDEEM_CODE = "REDEEM_CODE";
+
 export const withdrawalRequests = pgTable(
   "withdrawal_requests",
   {
