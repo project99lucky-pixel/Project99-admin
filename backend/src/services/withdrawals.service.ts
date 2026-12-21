@@ -469,7 +469,8 @@ export function createWithdrawalsService(
     /** The player showed their redeem code and got the cash. */
     async payRedeemCode(
       withdrawalId: string,
-      adminId: string,
+      actorId: string,
+      actor: PublicAdminProfile,
       now: Date = new Date(),
     ): Promise<
       | {
@@ -477,14 +478,26 @@ export function createWithdrawalsService(
           data: WithdrawalsSnapshotDTO;
           paid: { code: string; amountInr: number; player: PlayerRecord };
         }
-      | { ok: false; status: 404 | 409; message: string }
+      | { ok: false; status: 403 | 404 | 409; message: string }
     > {
       if (demoMode) return demoRefusal;
       const existing = await repo.findWithPlayerById(withdrawalId);
       if (!existing || existing.withdrawal.payoutMethod !== REDEEM_CODE) {
         return { ok: false, status: 404, message: "Redeem code not found." };
       }
-      const paid = await repo.markCodePaid({ id: withdrawalId, adminId, now });
+      if (!canManagePlayerWithdrawal(existing.player, actorId, actor)) {
+        return {
+          ok: false,
+          status: 403,
+          message:
+            "You can only manage withdrawal requests for your assigned players.",
+        };
+      }
+      const paid = await repo.markCodePaid({
+        id: withdrawalId,
+        adminId: actorId,
+        now,
+      });
       if (!paid) {
         return {
           ok: false,
@@ -494,7 +507,7 @@ export function createWithdrawalsService(
       }
       return {
         ok: true,
-        data: await buildSnapshot("ALL"),
+        data: await buildSnapshot("ALL", actorId, actor),
         paid: {
           code: paid.requestCode,
           amountInr: paid.amountInr,

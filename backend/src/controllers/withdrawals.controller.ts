@@ -128,6 +128,7 @@ export function createWithdrawalsController(service: WithdrawalsService) {
         const result = await service.payRedeemCode(
           parsedId.data,
           req.authSession.adminId,
+          req.admin,
         );
         if (!result.ok) {
           res.status(result.status).json({

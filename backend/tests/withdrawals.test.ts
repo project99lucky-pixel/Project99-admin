@@ -520,19 +520,54 @@ test("Withdrawals API allows Super Admin globally and scopes Regional Admin to a
       rejectedAt: null,
       rejectionReason: null,
     });
-    const post = (path: string) =>
+    const post = (path: string, cookie = superCookie) =>
       fetch(`${baseUrl}/api/withdrawals/${id}/${path}`, {
         method: "POST",
-        headers: { Cookie: superCookie },
+        headers: { Cookie: cookie },
       });
     const demo = createWithdrawalsService(wdRepo, true);
-    assert.equal((await demo.payRedeemCode(id, superAdmin.id)).ok, false);
+    assert.equal(
+      (
+        await demo.payRedeemCode(id, superAdmin.id, {
+          userId: superAdmin.userId,
+          name: superAdmin.name,
+          role: superAdmin.role,
+          regionCode: superAdmin.regionCode,
+          regionLabel: superAdmin.regionLabel,
+          environmentTag: superAdmin.environmentTag,
+        })
+      ).ok,
+      false,
+    );
     assert.equal((await post("approve")).status, 409);
-    const paid = await post("pay");
+
+    const otherRedeemId = crypto.randomUUID();
+    withdrawalList.push({
+      ...withdrawalList[0]!,
+      id: otherRedeemId,
+      playerId: player2.id,
+      requestCode: "P2QM-8899",
+      status: "REQUESTED",
+      payoutMethod: "REDEEM_CODE",
+      payoutDestination: "In person",
+      rejectedAt: null,
+      rejectionReason: null,
+    });
+    const forbiddenPay = await fetch(
+      `${baseUrl}/api/withdrawals/${otherRedeemId}/pay`,
+      {
+        method: "POST",
+        headers: { Cookie: regionalCookie },
+      },
+    );
+    assert.equal(forbiddenPay.status, 403);
+
+    const balanceBeforePay = player1.walletBalanceInr;
+    const paid = await post("pay", regionalCookie);
     assert.equal(paid.status, 200);
     const body = (await paid.json()) as { data: WithdrawalsSnapshotDTO };
     assert.equal(body.data.items.find((i) => i.id === id)?.status, "COMPLETED");
-    assert.equal(player1.walletBalanceInr, 14500); // it left the wallet when the code was made
+    assert.equal(player1.walletBalanceInr, balanceBeforePay);
     assert.equal((await post("pay")).status, 409);
   });
 });
