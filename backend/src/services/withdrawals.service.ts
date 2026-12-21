@@ -8,7 +8,9 @@ import {
   type PlayerRecord,
   type WithdrawalRequestRecord,
 } from "../db/schema/index.js";
+import type { PublicAdminProfile } from "../types/express.js";
 import { hashToken } from "../utils/crypto.js";
+import { isPlayerAssignedToAdmin } from "../utils/player-scope.js";
 import type { WithdrawalStatusFilter } from "../validators/withdrawals.validator.js";
 
 export const MAX_VERIFICATION_ATTEMPTS = 5;
@@ -269,10 +271,29 @@ export function createWithdrawalsService(
     status: 409 as const,
     message: "Withdrawals are off in demo mode: demo credits have no cash value.",
   };
+  function canManagePlayerWithdrawal(
+    player: PlayerRecord,
+    actorId: string,
+    actor: PublicAdminProfile,
+  ): boolean {
+    return (
+      actor.role === "super" ||
+      isPlayerAssignedToAdmin(player, actorId, actor.name)
+    );
+  }
+
   async function buildSnapshot(
     statusFilter: WithdrawalStatusFilter = "ALL",
+    actorId: string,
+    actor: PublicAdminProfile,
   ): Promise<WithdrawalsSnapshotDTO> {
     const allRows = await repo.listWithPlayers();
+    const visibleRows =
+      actor.role === "super"
+        ? allRows
+        : allRows.filter(({ player }) =>
+            isPlayerAssignedToAdmin(player, actorId, actor.name),
+          );
 
     let requestedCount = 0;
     let pendingVerificationCount = 0;
@@ -280,7 +301,7 @@ export function createWithdrawalsService(
     let completedTotalInr = 0;
     let rejectedCount = 0;
 
-    for (const { withdrawal } of allRows) {
+    for (const { withdrawal } of visibleRows) {
       if (withdrawal.status === "REQUESTED") {
         requestedCount += 1;
       } else if (withdrawal.status === "PENDING_VERIFICATION") {
@@ -295,8 +316,10 @@ export function createWithdrawalsService(
 
     const filteredRows =
       statusFilter === "ALL"
-        ? allRows
-        : allRows.filter(({ withdrawal }) => withdrawal.status === statusFilter);
+        ? visibleRows
+        : visibleRows.filter(
+            ({ withdrawal }) => withdrawal.status === statusFilter,
+          );
 
     return {
       statusFilter,
@@ -315,14 +338,17 @@ export function createWithdrawalsService(
   return {
     async getSnapshot(
       statusFilter: WithdrawalStatusFilter = "ALL",
+      actorId: string,
+      actor: PublicAdminProfile,
     ): Promise<{ ok: true; data: WithdrawalsSnapshotDTO }> {
-      const data = await buildSnapshot(statusFilter);
+      const data = await buildSnapshot(statusFilter, actorId, actor);
       return { ok: true, data };
     },
 
     async approveRequest(
       withdrawalId: string,
-      adminId: string,
+      actorId: string,
+      actor: PublicAdminProfile,
       now: Date = new Date(),
     ): Promise<
       | {
@@ -330,7 +356,7 @@ export function createWithdrawalsService(
           data: WithdrawalsSnapshotDTO;
           devVerificationCode?: string;
         }
-      | { ok: false; status: 400 | 404 | 409; message: string }
+      | { ok: false; status: 400 | 403 | 404 | 409; message: string }
     > {
       if (demoMode) return demoRefusal;
       const existing = await repo.findWithPlayerById(withdrawalId);
@@ -339,6 +365,15 @@ export function createWithdrawalsService(
           ok: false,
           status: 404,
           message: "Withdrawal request not found.",
+        };
+      }
+
+      if (!canManagePlayerWithdrawal(existing.player, actorId, actor)) {
+        return {
+          ok: false,
+          status: 403,
+          message:
+            "You can only manage withdrawal requests for your assigned players.",
         };
       }
 
@@ -364,7 +399,7 @@ export function createWithdrawalsService(
       const updated = await repo.markApprovedPendingVerification({
         id: existing.withdrawal.id,
         secretCodeHash,
-        adminId,
+        adminId: actorId,
         now,
       });
 
@@ -376,7 +411,7 @@ export function createWithdrawalsService(
         };
       }
 
-      const data = await buildSnapshot("ALL");
+      const data = await buildSnapshot("ALL", actorId, actor);
       return {
         ok: true,
         data,
@@ -386,12 +421,13 @@ export function createWithdrawalsService(
 
     async rejectRequest(
       withdrawalId: string,
-      adminId: string,
+      actorId: string,
+      actor: PublicAdminProfile,
       reason: string,
       now: Date = new Date(),
     ): Promise<
       | { ok: true; data: WithdrawalsSnapshotDTO }
-      | { ok: false; status: 404 | 409; message: string }
+      | { ok: false; status: 403 | 404 | 409; message: string }
     > {
       const existing = await repo.findWithPlayerById(withdrawalId);
       if (!existing) {
@@ -399,6 +435,15 @@ export function createWithdrawalsService(
           ok: false,
           status: 404,
           message: "Withdrawal request not found.",
+        };
+      }
+
+      if (!canManagePlayerWithdrawal(existing.player, actorId, actor)) {
+        return {
+          ok: false,
+          status: 403,
+          message:
+            "You can only manage withdrawal requests for your assigned players.",
         };
       }
 
@@ -416,7 +461,7 @@ export function createWithdrawalsService(
       const normalizedReason = reason.trim().length > 0 ? reason.trim() : null;
       const updated = await repo.markRejected({
         id: existing.withdrawal.id,
-        adminId,
+        adminId: actorId,
         reason: normalizedReason,
         now,
       });
@@ -429,18 +474,19 @@ export function createWithdrawalsService(
         };
       }
 
-      const data = await buildSnapshot("ALL");
+      const data = await buildSnapshot("ALL", actorId, actor);
       return { ok: true, data };
     },
 
     async verifyCodeAndDeduct(
       withdrawalId: string,
-      adminId: string,
+      actorId: string,
+      actor: PublicAdminProfile,
       code: string,
       now: Date = new Date(),
     ): Promise<
       | { ok: true; data: WithdrawalsSnapshotDTO }
-      | { ok: false; status: 400 | 404 | 409 | 429; message: string }
+      | { ok: false; status: 400 | 403 | 404 | 409 | 429; message: string }
     > {
       if (demoMode) return demoRefusal;
       const existing = await repo.findWithPlayerById(withdrawalId);
@@ -449,6 +495,15 @@ export function createWithdrawalsService(
           ok: false,
           status: 404,
           message: "Withdrawal request not found.",
+        };
+      }
+
+      if (!canManagePlayerWithdrawal(existing.player, actorId, actor)) {
+        return {
+          ok: false,
+          status: 403,
+          message:
+            "You can only manage withdrawal requests for your assigned players.",
         };
       }
 
@@ -495,7 +550,7 @@ export function createWithdrawalsService(
         withdrawalId: existing.withdrawal.id,
         playerId: existing.player.id,
         amountInr: existing.withdrawal.amountInr,
-        adminId,
+        adminId: actorId,
         now,
       });
 
@@ -515,7 +570,7 @@ export function createWithdrawalsService(
         };
       }
 
-      const data = await buildSnapshot("ALL");
+      const data = await buildSnapshot("ALL", actorId, actor);
       return { ok: true, data };
     },
   };

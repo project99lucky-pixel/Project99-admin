@@ -72,8 +72,6 @@ export const DASHBOARD_NAV_ITEMS: ReadonlyArray<DashboardNavItem> = [
     description: "Payout release queue, verification checks, and flags",
     icon: Banknote,
     group: "command",
-    superAdminOnly: true,
-    requiredRole: "super",
   },
   {
     id: "admin-management",

@@ -69,7 +69,6 @@ export function DashboardShell({
     }
 
     async function loadPendingWithdrawals() {
-      if (admin.role !== "super") return;
       const result = await getWithdrawalsSnapshot("ALL");
       if (!cancelled && result.success && result.data) {
         setPendingWithdrawalsCount(result.data.summary.actionRequiredCount);

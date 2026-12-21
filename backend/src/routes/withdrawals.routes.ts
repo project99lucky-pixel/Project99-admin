@@ -15,7 +15,7 @@ export function createWithdrawalsRouter(
   const controller = createWithdrawalsController(withdrawalsService);
   const requireAuth = createRequireAuth(authService.authenticateSession);
 
-  router.use(requireAuth, requireRole("super"));
+  router.use(requireAuth, requireRole("super", "regional"));
 
   router.get("/", controller.listQueue);
   router.post("/:id/approve", controller.approveRequest);

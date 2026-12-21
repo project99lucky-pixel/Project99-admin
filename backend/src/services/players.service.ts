@@ -11,6 +11,7 @@ import {
 } from "../db/schema/index.js";
 import type { PublicAdminProfile } from "../types/express.js";
 import { hashPassword } from "../utils/crypto.js";
+import { isPlayerAssignedToAdmin } from "../utils/player-scope.js";
 import type { CreatePlayerInput } from "../validators/players.validator.js";
 
 export interface ManagedPlayerDTO {
@@ -382,20 +383,6 @@ export const drizzlePlayersRepository: PlayersRepository = {
     return updated ?? null;
   },
 };
-
-function isPlayerAssignedToAdmin(
-  player: PlayerRecord,
-  adminId: string,
-  adminName: string,
-): boolean {
-  if (player.assignedAdminId) {
-    return player.assignedAdminId === adminId;
-  }
-  return (
-    player.assignedAdminName.trim().toLowerCase() ===
-    adminName.trim().toLowerCase()
-  );
-}
 
 function toPlayerDTO(p: PlayerRecord): ManagedPlayerDTO {
   return {

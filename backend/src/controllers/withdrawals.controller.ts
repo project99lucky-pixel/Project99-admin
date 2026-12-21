@@ -27,8 +27,20 @@ export function createWithdrawalsController(service: WithdrawalsService) {
       next: NextFunction,
     ): Promise<void> => {
       try {
+        if (!req.admin || !req.authSession?.adminId) {
+          res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+          return;
+        }
+
         const filter = parseStatusFilter(req.query["status"]);
-        const result = await service.getSnapshot(filter);
+        const result = await service.getSnapshot(
+          filter,
+          req.authSession.adminId,
+          req.admin,
+        );
         res.status(200).json({
           success: true,
           message: "Withdrawal queue loaded.",
@@ -45,7 +57,7 @@ export function createWithdrawalsController(service: WithdrawalsService) {
       next: NextFunction,
     ): Promise<void> => {
       try {
-        if (!req.authSession?.adminId) {
+        if (!req.admin || !req.authSession?.adminId) {
           res.status(401).json({
             success: false,
             message: "Authentication required.",
@@ -65,6 +77,7 @@ export function createWithdrawalsController(service: WithdrawalsService) {
         const result = await service.approveRequest(
           parsedId.data,
           req.authSession.adminId,
+          req.admin,
         );
         if (!result.ok) {
           res.status(result.status).json({
@@ -94,7 +107,7 @@ export function createWithdrawalsController(service: WithdrawalsService) {
       next: NextFunction,
     ): Promise<void> => {
       try {
-        if (!req.authSession?.adminId) {
+        if (!req.admin || !req.authSession?.adminId) {
           res.status(401).json({
             success: false,
             message: "Authentication required.",
@@ -124,6 +137,7 @@ export function createWithdrawalsController(service: WithdrawalsService) {
         const result = await service.rejectRequest(
           parsedId.data,
           req.authSession.adminId,
+          req.admin,
           parsedBody.data.reason,
         );
         if (!result.ok) {
@@ -150,7 +164,7 @@ export function createWithdrawalsController(service: WithdrawalsService) {
       next: NextFunction,
     ): Promise<void> => {
       try {
-        if (!req.authSession?.adminId) {
+        if (!req.admin || !req.authSession?.adminId) {
           res.status(401).json({
             success: false,
             message: "Authentication required.",
@@ -180,6 +194,7 @@ export function createWithdrawalsController(service: WithdrawalsService) {
         const result = await service.verifyCodeAndDeduct(
           parsedId.data,
           req.authSession.adminId,
+          req.admin,
           parsedBody.data.code,
         );
         if (!result.ok) {

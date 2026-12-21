@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLiveRefresh } from "@/lib/live";
-import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import {
   approveWithdrawalRequest,
   getWithdrawalsSnapshot,
@@ -129,10 +129,6 @@ export function WithdrawalsPanel({
 
   const loadSnapshot = useCallback(
     async (filter: WithdrawalStatusFilter) => {
-      if (!isSuper) {
-        setLoading(false);
-        return;
-      }
       const res = await getWithdrawalsSnapshot(filter);
       if (res.success && res.data) {
         applySnapshot(res.data);
@@ -145,7 +141,7 @@ export function WithdrawalsPanel({
       }
       setLoading(false);
     },
-    [applySnapshot, isSuper],
+    [applySnapshot],
   );
 
   useEffect(() => {
@@ -243,26 +239,6 @@ export function WithdrawalsPanel({
     setModalSubmitting(false);
   }
 
-  if (!isSuper) {
-    return (
-      <section className="rounded-2xl glass-panel border border-gold-border/50 p-6 flex items-start gap-3">
-        <ShieldAlert
-          className="size-5 text-amber-600 dark:text-accent shrink-0 mt-0.5"
-          aria-hidden="true"
-        />
-        <div>
-          <h2 className="font-title text-title-lg text-on-surface">
-            Super Admin Access Required
-          </h2>
-          <p className="font-body text-body-md text-on-surface-variant mt-1">
-            Player withdrawal approvals, secret code verification, and wallet
-            deductions are restricted to Super Admin accounts.
-          </p>
-        </div>
-      </section>
-    );
-  }
-
   if (loading && !snapshot) {
     return (
       <div className="flex flex-col gap-4">
@@ -291,8 +267,9 @@ export function WithdrawalsPanel({
           Player Withdrawal Requests
         </h2>
         <p className="font-body text-body-md text-on-surface-variant">
-          Approve or reject withdrawals. Approved requests remain pending until
-          the player&apos;s secret code is verified to deduct wallet funds.
+          {isSuper
+            ? "Approve or reject withdrawals. Approved requests remain pending until the player's secret code is verified to deduct wallet funds."
+            : "Approve or reject withdrawals for your assigned players. Approved requests remain pending until the player's secret code is verified to deduct wallet funds."}
         </p>
       </div>
 
@@ -308,7 +285,7 @@ export function WithdrawalsPanel({
             {summary?.requestedCount ?? 0}
           </span>
           <span className="font-body text-label-md text-on-surface-variant">
-            Awaiting Super Admin decision
+            Awaiting admin decision
           </span>
         </div>
 
