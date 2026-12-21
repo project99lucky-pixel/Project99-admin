@@ -11,6 +11,16 @@ const sslDisabled = /[?&]sslmode=disable(&|$)/i.test(connectionString ?? "");
 const pool = new Pool({
   connectionString,
   ssl: isLocal || sslDisabled ? false : { rejectUnauthorized: true },
+  max: 10,
+  idleTimeoutMillis: 20_000,
+  connectionTimeoutMillis: 10_000,
+  maxLifetimeSeconds: 300,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
+});
+
+pool.on("error", (err) => {
+  console.error("Unexpected idle PostgreSQL client error:", err.message);
 });
 
 export const db = drizzle(pool, { schema });
