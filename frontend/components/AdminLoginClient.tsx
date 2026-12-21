@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   ShieldHalf,
 } from "lucide-react";
-import LUCKY_MAIN_LOGO from "@/public/luckyzone247mainlogo.jpeg";
+import LUCKY_NEW_LOGO from "@/public/luckyzone247new-logo.png";
 import type { AdminRole } from "@/lib/types";
 import { loginAdmin } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -115,14 +115,14 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
                   <h2 className="font-display lg:font-headline text-[22px] leading-[28px] lg:text-headline-lg text-on-surface text-balance">
                     Operator sign in
                   </h2>
-                  <span className="relative inline-flex w-12 h-12 lg:w-14 lg:h-14 aspect-square rounded-[24%] overflow-hidden shadow-md shrink-0">
+                  <span className="relative inline-flex w-14 h-14 lg:w-16 lg:h-16 aspect-square rounded-full overflow-hidden border border-gold-border/45 shadow-md shrink-0">
                     <Image
-                      src={LUCKY_MAIN_LOGO}
+                      src={LUCKY_NEW_LOGO}
                       alt="Lucky Zone 247 emblem"
                       fill
-                      sizes="56px"
+                      sizes="64px"
                       priority
-                      className="object-cover scale-[1.095]"
+                      className="object-contain scale-[1.03]"
                     />
                   </span>
                 </div>

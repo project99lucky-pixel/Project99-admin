@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import LUCKY_SECONDARY_LOGO from "@/public/luckyzone247secondarylogo.jpeg";
+import LUCKY_NEW_LOGO from "@/public/luckyzone247new-logo.png";
 import {
   ChevronLeft,
   ChevronRight,
@@ -192,20 +192,20 @@ export function DashboardSidebar({
               href="/"
               className="flex items-center gap-3 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
             >
-              <span className="relative w-10 h-10 aspect-square shrink-0">
-                <span className="block relative w-full h-full rounded-[24%] overflow-hidden shadow-md">
+              <span className="relative w-11 h-11 aspect-square shrink-0">
+                <span className="block relative w-full h-full rounded-full overflow-hidden border border-gold-border/45 shadow-md">
                   <Image
-                    src={LUCKY_SECONDARY_LOGO}
+                    src={LUCKY_NEW_LOGO}
                     alt="LuckyZone247 emblem"
                     fill
-                    sizes="40px"
+                    sizes="44px"
                     priority
-                    className="object-cover scale-[1.095]"
+                    className="object-contain scale-[1.03]"
                   />
                 </span>
                 <span
                   aria-hidden="true"
-                  className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-primary border-2 border-surface-container-lowest"
+                  className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-primary border-2 border-surface-container-lowest"
                 />
               </span>
               {!isCompact && (

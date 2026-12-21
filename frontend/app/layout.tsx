@@ -33,8 +33,8 @@ export const metadata: Metadata = {
   description:
     "LuckyZone247 Operations Suite — Admin portal for lucky draw schedules, prize pools, and payout audits.",
   icons: {
-    icon: "/luckyzone247secondarylogo.jpeg",
-    apple: "/luckyzone247mainlogo.jpeg",
+    icon: "/luckyzone247new-logo.png",
+    apple: "/luckyzone247new-logo.png",
   },
   openGraph: {
     title: "LuckyZone247 Admin | Operations Suite",

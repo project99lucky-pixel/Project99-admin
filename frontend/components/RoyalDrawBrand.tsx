@@ -1,5 +1,5 @@
 import Image from "next/image";
-import LUCKY_SECONDARY_LOGO from "@/public/luckyzone247secondarylogo.jpeg";
+import LUCKY_NEW_LOGO from "@/public/luckyzone247new-logo.png";
 import { cn } from "@/lib/utils";
 
 interface RoyalDrawBrandProps {
@@ -20,17 +20,17 @@ export function RoyalDrawBrand({
     >
       <div
         className={cn(
-          "relative aspect-square rounded-[24%] overflow-hidden shadow-md shrink-0",
-          compact ? "w-8 h-8" : "w-9 h-9 lg:w-10 lg:h-10",
+          "relative aspect-square rounded-full overflow-hidden border border-gold-border/45 shadow-md shrink-0",
+          compact ? "w-9 h-9" : "w-10 h-10 lg:w-12 lg:h-12",
         )}
       >
         <Image
-          src={LUCKY_SECONDARY_LOGO}
+          src={LUCKY_NEW_LOGO}
           alt="LuckyZone247 brand mark"
           fill
-          sizes="40px"
+          sizes="48px"
           priority
-          className="object-cover scale-[1.095]"
+          className="object-contain scale-[1.03]"
         />
       </div>
       <div className="flex flex-col">
