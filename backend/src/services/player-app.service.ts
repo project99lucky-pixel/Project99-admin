@@ -292,10 +292,10 @@ export function createPlayerAppService(
             throw new BetRefused(409, "This game is paused right now");
           }
           if (input.amountInr < game.minBetInr) {
-            throw new BetRefused(400, `Minimum bet is ₹${game.minBetInr}`);
+            throw new BetRefused(400, `Minimum bet is ${game.minBetInr} coins`);
           }
           if (input.amountInr > game.maxBetInr) {
-            throw new BetRefused(400, `Maximum bet is ₹${game.maxBetInr}`);
+            throw new BetRefused(400, `Maximum bet is ${game.maxBetInr} coins`);
           }
           if (input.area && !hasAreas(game)) {
             throw new BetRefused(400, "That bet isn't available in this game");
@@ -307,7 +307,7 @@ export function createPlayerAppService(
             throw new BetRefused(400, "That number isn't in this game");
           }
           if (player.walletBalanceInr < input.amountInr) {
-            throw new BetRefused(409, "Not enough balance");
+            throw new BetRefused(409, "Not enough coins");
           }
 
           const [updated] = await tx
@@ -569,7 +569,7 @@ export function createPlayerAppService(
         return {
           ok: false,
           status: 409,
-          message: "Cash out is off in demo mode: demo cash has no cash value",
+          message: "Redeeming is off in demo mode: demo coins have no cash value",
         };
       }
       return db.transaction(async (tx) => {
@@ -597,11 +597,11 @@ export function createPlayerAppService(
           return {
             ok: false,
             status: 409,
-            message: "You already have an active cash-out code",
+            message: "You already have an active redeem code",
           };
         }
         if (player.walletBalanceInr < amountInr) {
-          return { ok: false, status: 409, message: "Not enough balance" };
+          return { ok: false, status: 409, message: "Not enough coins" };
         }
         await tx
           .update(players)

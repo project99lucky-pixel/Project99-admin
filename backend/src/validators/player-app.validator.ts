@@ -35,15 +35,15 @@ export const creditRequestSchema = z.object({
   amountInr: z
     .number()
     .int("Ask for a whole rupee amount")
-    .min(10, "Ask for at least ₹10")
-    .max(CREDIT_REQUEST_MAX, "You can ask for up to ₹1,00,000 at a time"),
+    .min(10, "Ask for at least 10 coins")
+    .max(CREDIT_REQUEST_MAX, "You can ask for up to 1,00,000 coins at a time"),
 });
 
 export const cashOutSchema = z.object({
   amountInr: z
     .number()
     .int("Cash out a whole rupee amount")
-    .min(10, "Cash out at least ₹10")
+    .min(10, "Redeem at least 10 coins")
     .max(1_000_000_000),
 });
 
