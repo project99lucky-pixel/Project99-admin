@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
+  Clock,
   Dices,
   SlidersHorizontal,
   Sparkles,
@@ -23,6 +24,7 @@ interface GameEngineCardProps {
       maxBetInr: number;
     },
   ) => void;
+  onSaveBettingTime: (gameId: string, bettingMinutes: number) => void;
   onTogglePause: (gameId: string, nextPaused: boolean) => void;
   onOpenResultControl: (gameId: string) => void;
 }
@@ -31,12 +33,20 @@ export function GameEngineCard({
   game,
   busyAction,
   onSaveRules,
+  onSaveBettingTime,
   onTogglePause,
   onOpenResultControl,
 }: GameEngineCardProps) {
   const [multiplier, setMultiplier] = useState(String(game.payoutMultiplier));
   const [minBet, setMinBet] = useState(String(game.minBetInr));
   const [maxBet, setMaxBet] = useState(String(game.maxBetInr));
+  const bettingMins = Math.max(1, Math.round(game.bettingSeconds / 60));
+  const [bettingInput, setBettingInput] = useState(String(bettingMins));
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setBettingInput(String(bettingMins)), 0);
+    return () => window.clearTimeout(t);
+  }, [bettingMins]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -51,13 +61,15 @@ export function GameEngineCard({
   const is36 = game.slug.includes("36") || game.id.includes("36");
   const Icon = isDice ? Dices : is36 ? Target : Sparkles;
 
-  const durationMins = Math.max(1, Math.round(game.roundDurationSeconds / 60));
-  const countdownMins = Math.max(
-    1,
-    Math.round(game.countdownWindowSeconds / 60),
-  );
+  /** "2 min 2 s" style: the result shows are not whole minutes (the app's show + a 2 s pause) */
+  const minSec = (total: number) => {
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return m && s ? `${m} min ${s} s` : m ? `${m} min` : `${s} s`;
+  };
 
   const savingRules = busyAction === `rules:${game.id}`;
+  const savingBetting = busyAction === `betting:${game.id}`;
   const togglingPause = busyAction === `pause:${game.id}`;
 
   return (
@@ -107,19 +119,19 @@ export function GameEngineCard({
 
         <div className="rounded-xl border border-outline-variant/70 bg-surface-container/60 p-3 flex flex-col gap-1">
           <span className="font-body text-label-sm text-on-surface-variant">
-            Round Duration
+            Betting Time
           </span>
           <span className="font-mono text-label-lg font-bold text-on-surface tabular-nums">
-            {durationMins} mins
+            {minSec(game.bettingSeconds)}
           </span>
         </div>
 
         <div className="rounded-xl border border-outline-variant/70 bg-surface-container/60 p-3 flex flex-col gap-1">
           <span className="font-body text-label-sm text-on-surface-variant">
-            Countdown Window
+            Result Show
           </span>
           <span className="font-mono text-label-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums">
-            Last {countdownMins} min
+            {minSec(game.countdownWindowSeconds)}
           </span>
         </div>
 
@@ -150,6 +162,65 @@ export function GameEngineCard({
           </span>
         </div>
       </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSaveBettingTime(game.id, Math.floor(Number(bettingInput) || 0));
+        }}
+        className="rounded-xl border border-outline-variant/75 bg-surface-container/50 p-4 flex flex-col gap-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-body text-label-md font-semibold text-on-surface">
+            <Clock
+              className="size-3.5 text-amber-600 dark:text-accent shrink-0"
+              aria-hidden="true"
+            />
+            <span>Betting Time</span>
+          </div>
+          <span className="font-mono text-[11px] text-on-surface-variant">
+            From the next round
+          </span>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-end gap-2.5">
+          <div className="flex flex-col gap-1 flex-1">
+            <label
+              htmlFor={`betting-mins-${game.id}`}
+              className="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant"
+            >
+              Minutes (1–60)
+            </label>
+            <div className="relative">
+              <input
+                id={`betting-mins-${game.id}`}
+                type="number"
+                min={1}
+                max={60}
+                step={1}
+                required
+                value={bettingInput}
+                onChange={(e) => setBettingInput(e.target.value)}
+                className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 pr-12 font-mono text-label-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-accent/50"
+              />
+              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 font-mono text-label-sm text-on-surface-variant pointer-events-none">
+                min
+              </span>
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={busyAction !== null || Number(bettingInput) === bettingMins}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-gold-border/70 bg-accent-container/45 hover:bg-accent-container text-amber-900 dark:text-accent font-body text-label-md font-semibold transition-all cursor-pointer disabled:opacity-55"
+          >
+            <Check className="size-3.5" aria-hidden="true" />
+            <span>{savingBetting ? "Saving..." : "Save Betting Time"}</span>
+          </button>
+        </div>
+        <p className="font-body text-label-sm text-on-surface-variant">
+          The result show after betting stays {minSec(game.countdownWindowSeconds)}, as the app needs.
+        </p>
+      </form>
 
       <form
         onSubmit={(e) => {

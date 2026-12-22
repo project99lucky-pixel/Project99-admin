@@ -3,6 +3,7 @@ import type { GameEngineService } from "../services/game-engine.service.js";
 import { queueLedgerAndAudit } from "../utils/audit-hook.js";
 import {
   createGameSchema,
+  updateBettingTimeSchema,
   updateGamePauseSchema,
   updateGameRulesSchema,
 } from "../validators/game-engine.validator.js";
@@ -73,6 +74,54 @@ export function createGameEngineController(service: GameEngineService) {
         res.status(200).json({
           success: true,
           message: `Saved live engine rules for ${result.gameName}.`,
+          data: result.data,
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    setBettingTime: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ): Promise<void> => {
+      try {
+        const gameId = req.params["id"];
+        if (typeof gameId !== "string" || gameId.trim().length === 0) {
+          res.status(400).json({ success: false, message: "Game ID is required." });
+          return;
+        }
+
+        const parsed = updateBettingTimeSchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({
+            success: false,
+            message: parsed.error.issues[0]?.message ?? "Invalid betting time.",
+          });
+          return;
+        }
+
+        const minutes = parsed.data.bettingMinutes;
+        const result = await service.setBettingTime(gameId.trim(), minutes);
+        if (!result.ok) {
+          res.status(result.status).json({ success: false, message: result.message });
+          return;
+        }
+
+        queueLedgerAndAudit(res, {
+          auditEntry: {
+            action: "GAME_BETTING_TIME_UPDATED",
+            message: `Set ${result.gameName} betting time to ${minutes} min`,
+            actorAdminId: req.authSession?.adminId ?? null,
+            actorName: req.admin?.name ?? "Super Admin",
+            scopeAdminName: "Super Admin",
+          },
+        });
+
+        res.status(200).json({
+          success: true,
+          message: `${result.gameName}: betting time is ${minutes} min from the next round.`,
           data: result.data,
         });
       } catch (err) {

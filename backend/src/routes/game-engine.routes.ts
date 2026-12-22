@@ -21,6 +21,7 @@ export function createGameEngineRouter(
   router.post("/games", controller.createGame);
   router.patch("/games/:id/rules", controller.updateRules);
   router.patch("/games/:id/status", controller.setPaused);
+  router.patch("/games/:id/betting-time", controller.setBettingTime);
 
   return router;
 }

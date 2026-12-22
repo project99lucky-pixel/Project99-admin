@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { env } from "../config/env.js";
 import { db } from "../db/index.js";
+import { forgetActiveGames, listActiveGamesCached } from "./active-games.js";
 import {
   drawRounds,
   games,
@@ -141,13 +142,7 @@ export interface ResultControlRepository {
 }
 
 export const drizzleResultControlRepository: ResultControlRepository = {
-  async listActiveGames() {
-    return db
-      .select()
-      .from(games)
-      .where(eq(games.isActive, true))
-      .orderBy(asc(games.createdAt), asc(games.id));
-  },
+  listActiveGames: listActiveGamesCached,
 
   async findGameById(gameId: string) {
     const [game] = await db
@@ -167,6 +162,7 @@ export const drizzleResultControlRepository: ResultControlRepository = {
       .set({ fallbackStrategy: strategy })
       .where(eq(games.id, gameId))
       .returning();
+    forgetActiveGames();
     return updated ?? null;
   },
 
@@ -663,6 +659,18 @@ export function createResultControlService(
   return {
     getState(requestedGameId?: string, now: Date = new Date()) {
       return buildSnapshot(requestedGameId, now);
+    },
+
+    /**
+     * The round engine's way in: announces `round` and pays its bets if its result is due, and nothing else (no
+     * screen data, no history), so the result is out one or two database trips after its time. True when the
+     * round is announced now (by this call or a concurrent one).
+     */
+    async finalizeIfDue(game: GameRecord, round: DrawRoundRecord, now: Date = new Date()): Promise<boolean> {
+      if (round.status === "FINALIZED" || resultAt(game, round).getTime() > now.getTime()) return false;
+      const stakes = await repo.listRoundStakes(round.id);
+      const done = await finalizeDueRound(game, round, stakes, now);
+      return done.status === "FINALIZED";
     },
 
     async updateFallbackStrategy(

@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { db } from "../db/index.js";
+import { listActiveGamesCached } from "./active-games.js";
 import {
   drawRounds,
   games,
@@ -19,8 +20,8 @@ import { emitLive } from "../realtime/events.js";
 
 /**
  * Keeps every active game's rounds running without anyone watching the admin panel:
- *   - when a round's result is due it is announced and its bets are paid (the same code the Result
- *     Control screen runs), and
+ *   - when a round's result is due it is announced and its bets are paid (Result Control's finalizeIfDue: the
+ *     same pick and payout as its screen, without building the screen), and
  *   - the moment a round's betting closes the next round opens for bets, so a player who walks in while a
  *     result is being shown can play at once. Its betting closes a full betting time after the running round
  *     ends, so players who watched the result get their whole betting time too. Rounds only open while the
@@ -47,13 +48,7 @@ export interface RoundEngineRepository {
 }
 
 export const drizzleRoundEngineRepository: RoundEngineRepository = {
-  async listActiveGames() {
-    return db
-      .select()
-      .from(games)
-      .where(eq(games.isActive, true))
-      .orderBy(asc(games.createdAt), asc(games.id));
-  },
+  listActiveGames: listActiveGamesCached,
 
   async findLatestRound(gameId: string) {
     const [open] = await db
@@ -132,30 +127,31 @@ export function createRoundEngine(
     };
 
     const gameRows = await repo.listActiveGames();
-    for (const game of gameRows) {
-      let latest = await repo.findLatestRound(game.id);
+    // the games are independent: one pass over all of them at once, so a result isn't kept waiting on another game
+    await Promise.all(gameRows.map(async (game) => {
+      // read together: announcing a result doesn't change which round is the newest, or its times
+      let [latest, newest] = await Promise.all([repo.findLatestRound(game.id), repo.findNewestRound(game.id)]);
 
-      // result due: Result Control announces it and pays the bets (after downtime two rounds can be due)
+      // result due: announced and its bets paid (after downtime two rounds can be due)
       for (let i = 0; i < 2; i++) {
         if (!latest || latest.status === "FINALIZED" || resultAt(game, latest).getTime() > now.getTime()) break;
         const dueId: string = latest.id;
-        await resultControl.getState(game.id, now);
+        await resultControl.finalizeIfDue(game, latest, now);
         latest = await repo.findLatestRound(game.id);
         if (latest?.id === dueId && latest.status !== "FINALIZED") break;
         changed = true;
         paid = true;
       }
       if (latest && latest.status !== "FINALIZED") due(resultAt(game, latest));
-      if (!status.isOpen || game.isPaused) continue;
+      if (!status.isOpen || game.isPaused) return;
 
-      const newest = await repo.findNewestRound(game.id);
       const durationMs = game.roundDurationSeconds * 1000;
       if (newest) {
         const locksAt = bettingClosesAt(game, newest);
         due(locksAt);
         due(newest.closesAt);
         // never more than one round ahead, whatever the game's timings
-        if (locksAt > now || newest.closesAt.getTime() - now.getTime() > durationMs) continue;
+        if (locksAt > now || newest.closesAt.getTime() - now.getTime() > durationMs) return;
       }
 
       const onTime = (at: Date) => at <= now && now.getTime() - at.getTime() < ON_TIME_MS;
@@ -177,7 +173,7 @@ export function createRoundEngine(
         due(bettingClosesAt(game, inserted));
         due(resultAt(game, inserted));
       }
-    }
+    }));
     if (changed) emitLive("games");
     if (paid) emitLive("account"); // winners were paid: their apps re-read the wallet
   }
@@ -202,7 +198,8 @@ export function createRoundEngine(
       if (exact) clearTimeout(exact);
       exact = null;
       const wait = nextDue - Date.now();
-      if (Number.isFinite(wait) && wait < intervalMs) exact = setTimeout(run, Math.max(0, wait) + 20);
+      // +2 ms: timers never fire early, but this one may fire a hair before the clock it is compared with
+      if (Number.isFinite(wait) && wait < intervalMs) exact = setTimeout(run, Math.max(0, wait) + 2);
     };
     const run = () => {
       tick()

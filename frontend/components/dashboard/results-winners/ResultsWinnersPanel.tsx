@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useLiveRefresh } from "@/lib/live";
+import { noteServerTime, useLiveRefresh, useServerNow } from "@/lib/live";
 import { Dices, ShieldCheck, Target } from "lucide-react";
 import {
   getResultsWinnersSnapshot,
@@ -47,15 +47,14 @@ function formatIstTimestamp(iso: string): string {
 
 function getCardRemainingSeconds(
   card: ActiveGameRoundCard,
-  nowMs: number,
-  serverOffsetMs: number,
+  serverNow: number,
 ): number {
   if (!card.closesAt || card.phase === "FINALIZED" || card.phase === "STANDBY") {
     return 0;
   }
   const closesMs = new Date(card.closesAt).getTime();
   if (Number.isNaN(closesMs)) return card.secondsRemaining;
-  return Math.max(0, Math.ceil((closesMs - (nowMs + serverOffsetMs)) / 1000));
+  return Math.max(0, Math.ceil((closesMs - serverNow) / 1000));
 }
 
 function getCardStatusBadge(
@@ -92,8 +91,7 @@ export function ResultsWinnersPanel({
 }: ResultsWinnersPanelProps) {
   const [selectedGameFilter, setSelectedGameFilter] = useState<string>("all");
   const [snapshot, setSnapshot] = useState<ResultsWinnersSnapshot | null>(null);
-  const [serverOffsetMs, setServerOffsetMs] = useState(0);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const serverNow = useServerNow();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -110,11 +108,7 @@ export function ResultsWinnersPanel({
     const res = await getResultsWinnersSnapshot(gameFilter);
     if (res.success && res.data) {
       setSnapshot(res.data);
-      const parsedServer = new Date(res.data.serverTime).getTime();
-      if (!Number.isNaN(parsedServer)) {
-        setServerOffsetMs(parsedServer - Date.now());
-      }
-      setNowMs(Date.now());
+      noteServerTime(res.data.serverTime);
       setError(null);
     } else {
       setError(res.message ?? "Unable to load Results & Winners.");
@@ -138,13 +132,6 @@ export function ResultsWinnersPanel({
   }, [selectedGameFilter, loadSnapshot]);
   // a result was announced or a round changed
   useLiveRefresh(["games"], () => void loadSnapshot(selectedGameFilter));
-
-  useEffect(() => {
-    const tick = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => window.clearInterval(tick);
-  }, []);
 
   async function handleViewWinners(roundId: string) {
     setModalOpen(true);
@@ -223,8 +210,7 @@ export function ResultsWinnersPanel({
         {gameCards.map((card) => {
           const remaining = getCardRemainingSeconds(
             card,
-            nowMs,
-            serverOffsetMs,
+            serverNow,
           );
           const statusBadge = getCardStatusBadge(card, remaining);
           const isDice =

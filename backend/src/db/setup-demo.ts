@@ -22,7 +22,7 @@ const LIMITS = { minBetInr: 10, maxBetInr: 1000 }; // per bet; any number of bet
 async function run() {
   if (!env.demoMode) throw new Error("Set DEMO_MODE=true in .env first.");
 
-  await applyRoundTimings();
+  await applyRoundTimings({ resetBetting: true });
   await db
     .update(games)
     .set({

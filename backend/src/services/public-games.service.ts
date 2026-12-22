@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, ne, or } from "drizzle-orm";
 import { env } from "../config/env.js";
 import { db } from "../db/index.js";
+import { listActiveGamesCached } from "./active-games.js";
 import {
   drawRounds,
   games,
@@ -83,13 +84,7 @@ export interface PublicGamesRepository {
 }
 
 export const drizzlePublicGamesRepository: PublicGamesRepository = {
-  async listActiveGames() {
-    return db
-      .select()
-      .from(games)
-      .where(eq(games.isActive, true))
-      .orderBy(asc(games.createdAt), asc(games.id));
-  },
+  listActiveGames: listActiveGamesCached,
 
   async listOpenRounds(gameId: string, now: Date) {
     return db

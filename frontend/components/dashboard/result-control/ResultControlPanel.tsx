@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLiveRefresh } from "@/lib/live";
+import { noteServerTime, useLivePanel, useLiveRefresh, useServerNow } from "@/lib/live";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -53,8 +53,6 @@ export function ResultControlPanel({
     initialContext?.numberValue ?? null,
   );
   const [snapshot, setSnapshot] = useState<ResultControlSnapshot | null>(null);
-  const [serverOffsetMs, setServerOffsetMs] = useState(0);
-  const [nowMs, setNowMs] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<
     "strategy" | "pick" | null
@@ -70,13 +68,7 @@ export function ResultControlPanel({
 
   const applySnapshot = useCallback((next: ResultControlSnapshot) => {
     setSnapshot(next);
-    if (next.round?.serverTime) {
-      const parsedServer = new Date(next.round.serverTime).getTime();
-      if (!Number.isNaN(parsedServer)) {
-        setServerOffsetMs(parsedServer - Date.now());
-      }
-    }
-    setNowMs(Date.now());
+    noteServerTime(next.round?.serverTime);
   }, []);
 
   const wantedGameRef = useRef(selectedGameId);
@@ -128,22 +120,24 @@ export function ResultControlPanel({
       window.clearInterval(pollInterval);
     };
   }, [selectedGameId, loadSnapshot]);
-  // bets come in all the time: refresh the moment one does, or a round / result changes
-  useLiveRefresh(["bets", "games"], () => void loadSnapshot(selectedGameId));
-
-  useEffect(() => {
-    const tick = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => window.clearInterval(tick);
-  }, []);
+  // bets come in all the time: the server sends this screen the moment one does, or a round / result changes;
+  // without that (not signed in on the socket, connection down) it refreshes on the hint instead
+  const pushed = useLivePanel<ResultControlSnapshot>("result-control", selectedGameId, (data) => {
+    if (wantedGameRef.current !== selectedGameId) return;
+    applySnapshot(data);
+    setLoadError(null);
+    setLoading(false);
+  });
+  useLiveRefresh(["bets", "games"], () => {
+    if (!pushed()) void loadSnapshot(selectedGameId);
+  });
 
   const round = snapshot?.round ?? null;
   const activeGame = snapshot?.selectedGame ?? null;
 
   const demoMode = snapshot?.demoMode ?? false;
 
-  const serverNow = nowMs + serverOffsetMs;
+  const serverNow = useServerNow();
   const secondsTo = (iso: string) =>
     Math.max(0, Math.ceil((new Date(iso).getTime() - serverNow) / 1000));
   const phase = !round

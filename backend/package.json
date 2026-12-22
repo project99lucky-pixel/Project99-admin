@@ -16,7 +16,8 @@
     "db:setup-demo": "tsx src/db/setup-demo.ts",
     "db:set-timings": "tsx src/db/set-timings.ts",
     "db:clear-demo": "tsx src/db/clear-demo.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "latency": "tsx scripts/latency-test.ts"
   },
   "keywords": [],
   "author": "",

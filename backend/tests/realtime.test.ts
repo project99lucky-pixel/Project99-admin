@@ -55,3 +55,86 @@ test("concurrent readers share one build", async () => {
   await Promise.all([cache.getGames(), cache.getGames(), cache.getGames()]);
   assert.equal(builds(), 1);
 });
+
+/* ---------------- the live connection: admin screens ---------------- */
+
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { WebSocket } from "ws";
+import { attachLiveHub } from "../src/realtime/live-hub.js";
+
+test("screen data goes only to a signed-in admin on the panel's origin, and only for screens their role may open", async (t) => {
+  const ORIGIN = "https://admin.example";
+  const sessions: Record<string, "super" | "regional"> = { "tok-super": "super", "tok-reg": "regional" };
+  let builds = 0;
+  const server = http.createServer();
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const stop = attachLiveHub(
+    server,
+    { getGames: async () => ({ demo: true, serverTime: new Date().toISOString(), platform: { status: "OPEN", openingTime: "", closingTime: "", timezone: "" }, games: [] }) },
+    {
+      origin: ORIGIN,
+      cookieName: "sess",
+      authenticate: async (tok) => (sessions[tok] ? { role: sessions[tok] } : null),
+      panels: {
+        "result-control": { superOnly: true, load: async (g) => ({ builds: ++builds, g: g ?? null }) },
+        "command-center": { superOnly: false, load: async (g) => ({ cc: true, g: g ?? null }) },
+      },
+    },
+  );
+  t.after(() => {
+    stop();
+    server.close();
+  });
+  const { port } = server.address() as AddressInfo;
+
+  async function client(origin: string | undefined, token?: string) {
+    const headers: Record<string, string> = {};
+    if (token) headers["Cookie"] = `other=1; sess=${token}`;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/api/live`, { headers, ...(origin ? { origin } : {}) });
+    const got: { type: string; [k: string]: unknown }[] = [];
+    ws.on("message", (raw) => got.push(JSON.parse(String(raw)) as (typeof got)[number]));
+    await new Promise((r) => ws.once("open", r));
+    ws.send(JSON.stringify({ type: "hello", role: "admin" }));
+    return { ws, got };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 80));
+  const watching = (got: { type: string; [k: string]: unknown }[]) => got.find((m) => m.type === "watching");
+  const panels = (got: { type: string; [k: string]: unknown }[]) => got.filter((m) => m.type === "panel");
+
+  const sup = await client(ORIGIN, "tok-super");
+  const reg = await client(ORIGIN, "tok-reg");
+  const otherSite = await client("https://evil.example", "tok-super");
+  const noCookie = await client(ORIGIN);
+  t.after(() => [sup, reg, otherSite, noCookie].forEach((c) => c.ws.close()));
+
+  for (const c of [sup, reg, otherSite, noCookie])
+    c.ws.send(JSON.stringify({ type: "watch", panel: "result-control", gameId: "lucky-36" }));
+  await settle();
+  assert.equal(watching(sup.got)?.ok, true);
+  assert.equal(panels(sup.got).length, 1, "the screen at once");
+  assert.equal(watching(reg.got)?.ok, false, "Result Control is for the super admin");
+  assert.equal(watching(otherSite.got)?.ok, false, "the cookie is not honoured from another site");
+  assert.equal(watching(noCookie.got)?.ok, false);
+  for (const c of [reg, otherSite, noCookie]) assert.equal(panels(c.got).length, 0);
+
+  // a bet: the watched screen is built once and sent; everyone else only gets the hint
+  emitLive("bets");
+  await settle();
+  assert.equal(panels(sup.got).length, 2);
+  assert.deepEqual(panels(sup.got)[1]?.data, { builds: 2, g: "lucky-36" });
+  assert.ok(noCookie.got.some((m) => m.type === "changed"));
+  assert.equal(panels(noCookie.got).length, 0);
+
+  // a regional admin may watch the Command Center
+  reg.ws.send(JSON.stringify({ type: "watch", panel: "command-center" }));
+  await settle();
+  assert.deepEqual(panels(reg.got).at(-1)?.data, { cc: true, g: null });
+
+  // signing out (the heartbeat checks again) is covered by signIn(); stop watching here:
+  sup.ws.send(JSON.stringify({ type: "watch", panel: null }));
+  await settle();
+  emitLive("bets");
+  await settle();
+  assert.equal(panels(sup.got).length, 2, "no more screen data after unwatching");
+});

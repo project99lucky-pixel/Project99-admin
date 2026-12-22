@@ -89,6 +89,18 @@ export function updateGameEngineRules(
   );
 }
 
+/** Betting time per round, in whole minutes (1–60). Applies from the next round; the result show stays as it is. */
+export function setGameBettingTime(gameId: string, bettingMinutes: number) {
+  return requestGameEngine(
+    `/api/game-engine/games/${encodeURIComponent(gameId)}/betting-time`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ bettingMinutes }),
+    },
+    "Failed to save betting time.",
+  );
+}
+
 export function setGamePausedState(gameId: string, isPaused: boolean) {
   return requestGameEngine(
     `/api/game-engine/games/${encodeURIComponent(gameId)}/status`,

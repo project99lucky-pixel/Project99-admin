@@ -23,6 +23,15 @@ export const updateGameRulesSchema = z
     path: ["maxBetInr"],
   });
 
+/** Betting time per round, set by the admin. The result show after it keeps the length the app needs. */
+export const updateBettingTimeSchema = z.object({
+  bettingMinutes: z
+    .number()
+    .int("Betting time must be whole minutes.")
+    .min(1, "Betting time must be at least 1 minute.")
+    .max(60, "Betting time cannot exceed 60 minutes."),
+});
+
 export const updateGamePauseSchema = z.object({
   isPaused: z.boolean(),
 });
@@ -77,5 +86,6 @@ export const createGameSchema = z
   });
 
 export type UpdateGameRulesInput = z.infer<typeof updateGameRulesSchema>;
+export type UpdateBettingTimeInput = z.infer<typeof updateBettingTimeSchema>;
 export type UpdateGamePauseInput = z.infer<typeof updateGamePauseSchema>;
 export type CreateGameInput = z.infer<typeof createGameSchema>;

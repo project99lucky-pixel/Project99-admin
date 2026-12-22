@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
+import { forgetActiveGames } from "./active-games.js";
 import {
   drawRounds,
   gameCashflowBuckets,
@@ -21,6 +22,8 @@ export interface GameEngineItemDTO {
   payoutMultiplier: number;
   roundDurationSeconds: number;
   countdownWindowSeconds: number;
+  /** betting time per round: roundDurationSeconds − countdownWindowSeconds (the result show) */
+  bettingSeconds: number;
   minBetInr: number;
   maxBetInr: number;
   lotsPerRound: number;
@@ -42,6 +45,8 @@ export interface GameEngineRepository {
     rules: UpdateGameRulesInput,
   ): Promise<GameRecord | null>;
   updateGamePaused(gameId: string, isPaused: boolean): Promise<GameRecord | null>;
+  /** Sets the betting time; the result window (countdownWindowSeconds) is kept as it is. */
+  updateBettingTime(gameId: string, bettingSeconds: number): Promise<GameRecord | null>;
   createGameWithInitialRound(input: {
     id: string;
     name: string;
@@ -109,6 +114,7 @@ export const drizzleGameEngineRepository: GameEngineRepository = {
       })
       .where(eq(games.id, gameId))
       .returning();
+    forgetActiveGames();
     return updated ?? null;
   },
 
@@ -118,6 +124,17 @@ export const drizzleGameEngineRepository: GameEngineRepository = {
       .set({ isPaused })
       .where(eq(games.id, gameId))
       .returning();
+    forgetActiveGames();
+    return updated ?? null;
+  },
+
+  async updateBettingTime(gameId, bettingSeconds) {
+    const [updated] = await db
+      .update(games)
+      .set({ roundDurationSeconds: sql`${games.countdownWindowSeconds} + ${bettingSeconds}` })
+      .where(eq(games.id, gameId))
+      .returning();
+    forgetActiveGames();
     return updated ?? null;
   },
 
@@ -192,7 +209,7 @@ export const drizzleGameEngineRepository: GameEngineRepository = {
       ]);
 
       return created;
-    });
+    }).finally(forgetActiveGames);
   },
 };
 
@@ -242,6 +259,7 @@ export function createGameEngineService(
           payoutMultiplier: g.payoutMultiplier,
           roundDurationSeconds: g.roundDurationSeconds,
           countdownWindowSeconds: g.countdownWindowSeconds,
+          bettingSeconds: g.roundDurationSeconds - g.countdownWindowSeconds,
           minBetInr: g.minBetInr,
           maxBetInr: g.maxBetInr,
           lotsPerRound: g.lotsPerRound,
@@ -274,6 +292,27 @@ export function createGameEngineService(
       }
 
       await repo.updateGameRules(existing.id, rules);
+      const data = await buildSnapshot();
+      return { ok: true, data, gameName: existing.name };
+    },
+
+    /**
+     * The new betting time applies to the next round that opens; a round already taking bets keeps the times
+     * the players were shown.
+     */
+    async setBettingTime(
+      gameId: string,
+      bettingMinutes: number,
+    ): Promise<
+      | { ok: true; data: GameEngineSnapshotDTO; gameName: string }
+      | { ok: false; status: 404; message: string }
+    > {
+      const existing = await repo.findGameById(gameId);
+      if (!existing) {
+        return { ok: false, status: 404, message: "Game not found." };
+      }
+
+      await repo.updateBettingTime(existing.id, bettingMinutes * 60);
       const data = await buildSnapshot();
       return { ok: true, data, gameName: existing.name };
     },

@@ -11,6 +11,7 @@ import {
 import {
   deployNewGame,
   listGameEngineConfigs,
+  setGameBettingTime,
   setGamePausedState,
   updateGameEngineRules,
 } from "@/lib/game-engine";
@@ -133,6 +134,25 @@ export function GameEnginePanel({
       setFeedback({
         kind: "error",
         text: res.message ?? "Failed to save game rules.",
+      });
+    }
+    setBusyAction(null);
+  }
+
+  async function handleSaveBettingTime(gameId: string, bettingMinutes: number) {
+    setBusyAction(`betting:${gameId}`);
+    setFeedback(null);
+    const res = await setGameBettingTime(gameId, bettingMinutes);
+    if (res.success && res.data) {
+      setSnapshot(res.data);
+      setFeedback({
+        kind: "success",
+        text: res.message ?? "Betting time updated.",
+      });
+    } else {
+      setFeedback({
+        kind: "error",
+        text: res.message ?? "Failed to save betting time.",
       });
     }
     setBusyAction(null);
@@ -330,6 +350,9 @@ export function GameEnginePanel({
             game={game}
             busyAction={busyAction}
             onSaveRules={(gameId, rules) => void handleSaveRules(gameId, rules)}
+            onSaveBettingTime={(gameId, minutes) =>
+              void handleSaveBettingTime(gameId, minutes)
+            }
             onTogglePause={(gameId, nextPaused) =>
               void handleTogglePause(gameId, nextPaused)
             }

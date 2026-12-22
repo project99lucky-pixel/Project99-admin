@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { db } from "../db/index.js";
+import { listActiveGamesCached } from "./active-games.js";
 import {
   drawRounds,
   gameCashflowBuckets,
@@ -108,13 +109,7 @@ export interface CommandCenterRepository {
 }
 
 export const drizzleCommandCenterRepository: CommandCenterRepository = {
-  async listActiveGames() {
-    return db
-      .select()
-      .from(games)
-      .where(eq(games.isActive, true))
-      .orderBy(asc(games.createdAt), asc(games.id));
-  },
+  listActiveGames: listActiveGamesCached,
 
   async findLatestRoundForGame(gameId: string) {
     const [activeRound] = await db

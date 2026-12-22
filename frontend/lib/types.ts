@@ -478,6 +478,8 @@ export interface GameEngineItem {
   payoutMultiplier: number;
   roundDurationSeconds: number;
   countdownWindowSeconds: number;
+  /** betting time per round, chosen by the admin; the result show (countdownWindowSeconds) follows it */
+  bettingSeconds: number;
   minBetInr: number;
   maxBetInr: number;
   lotsPerRound: number;

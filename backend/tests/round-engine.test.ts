@@ -91,17 +91,15 @@ function memoryRepo(game: GameRecord, rounds: DrawRoundRecord[]) {
   };
   let autoFinalized = 0;
   const resultControl = {
-    getState: async (_gameId: string, now: Date) => {
-      for (const r of rounds) {
-        if (r.status !== "FINALIZED" && r.closesAt.getTime() <= now.getTime()) {
-          r.status = "FINALIZED";
-          r.winningNumber = 4;
-          r.declarationMode = "Auto-Fallback";
-          r.declaredAt = now;
-          autoFinalized++;
-        }
-      }
-      return { ok: true };
+    finalizeIfDue: async (_game: GameRecord, round: DrawRoundRecord, now: Date) => {
+      const r = rounds.find((x) => x.id === round.id);
+      if (!r || r.status === "FINALIZED" || r.closesAt.getTime() > now.getTime()) return false;
+      r.status = "FINALIZED";
+      r.winningNumber = 4;
+      r.declarationMode = "Auto-Fallback";
+      r.declaredAt = now;
+      autoFinalized++;
+      return true;
     },
   } as unknown as ResultControlService;
   return { repo, resultControl, autoFinalizedCount: () => autoFinalized };
@@ -142,6 +140,25 @@ test("round engine opens the next round for bets the moment betting closes, and 
   assert.equal(rounds.length, 3);
 });
 
+test("a new betting time set by the admin applies from the next round, and the result window stays", async () => {
+  // 60 s betting + 62 s result window, then the admin sets 3 min betting
+  const game = makeGame({ roundDurationSeconds: 122, countdownWindowSeconds: 62, resultDelaySeconds: 22 });
+  const at = (s: number) => new Date(NOW.getTime() + s * 1000);
+  const rounds = [makeRound({ roundNumber: 1, opensAt: NOW, closesAt: at(122) })];
+  const { repo, resultControl } = memoryRepo(game, rounds);
+  const engine = createRoundEngine(repo, resultControl, platformWith({}));
+
+  game.roundDurationSeconds = 180 + 62;
+  await engine.tick(at(30));
+  assert.equal(rounds[0]?.closesAt.getTime(), at(122).getTime(), "the running round keeps its times");
+  await engine.tick(at(61));
+  const next = rounds.find((r) => r.roundNumber === 2);
+  assert.ok(next);
+  const bettingCloses = next.closesAt.getTime() - 62_000;
+  assert.equal(bettingCloses - at(122).getTime(), 180_000, "3 min of betting after round 1's show ends");
+  assert.equal(next.closesAt.getTime() - bettingCloses, 62_000, "same result window");
+});
+
 test("round engine never runs away when a game has no betting time", async () => {
   const game = makeGame({ roundDurationSeconds: 60, countdownWindowSeconds: 60 });
   const rounds = [makeRound({ roundNumber: 1, opensAt: NOW })];
@@ -156,7 +173,7 @@ test("round engine announces a result at its time, before the round ends", async
   const open = makeRound({ opensAt: new Date(NOW.getTime() - 80_000), closesAt: new Date(NOW.getTime() + 40_000) });
   let asked = 0;
   const { repo } = memoryRepo(game, [open]);
-  const resultControl = { getState: async () => { asked++; return { ok: true }; } } as unknown as ResultControlService;
+  const resultControl = { finalizeIfDue: async () => { asked++; return false; } } as unknown as ResultControlService;
   await createRoundEngine(repo, resultControl, platformWith({})).tick(new Date(NOW.getTime() - 10_000));
   assert.equal(asked, 0, "10 s after betting closed: not yet");
   await createRoundEngine(repo, resultControl, platformWith({})).tick(NOW);

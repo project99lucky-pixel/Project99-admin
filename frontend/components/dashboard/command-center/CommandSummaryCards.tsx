@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Flame, Link2, ShieldCheck } from "lucide-react";
+import { useServerNow } from "@/lib/live";
 import type { CommandCenterSnapshot } from "@/lib/types";
 import { cn, formatINR } from "@/lib/utils";
 
@@ -24,18 +24,12 @@ function formatCountdown(remainingSeconds: number): string {
 
 export function CommandSummaryCards({ snapshot }: CommandSummaryCardsProps) {
   const { round, summary } = snapshot;
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, []);
+  // the server's clock (not this computer's), rounded the way the app rounds, so both show the same second
+  const nowMs = useServerNow();
 
   const closesAtMs = round ? new Date(round.closesAt).getTime() : 0;
   const remainingSeconds = round
-    ? Math.max(0, Math.floor((closesAtMs - nowMs) / 1000))
+    ? Math.max(0, Math.ceil((closesAtMs - nowMs) / 1000))
     : 0;
 
   const isClosed = !round || remainingSeconds === 0 || round.status !== "LIVE";

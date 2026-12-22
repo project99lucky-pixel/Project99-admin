@@ -152,6 +152,12 @@ test("Game Engine & Schedule API enforces Super Admin RBAC, updates live rules, 
       g.maxBetInr = rules.maxBetInr;
       return g;
     },
+    async updateBettingTime(gameId, bettingSeconds) {
+      const g = gameRows.find((row) => row.id === gameId);
+      if (!g) return null;
+      g.roundDurationSeconds = g.countdownWindowSeconds + bettingSeconds;
+      return g;
+    },
     async updateGamePaused(gameId, isPaused) {
       const g = gameRows.find((row) => row.id === gameId);
       if (!g) return null;
@@ -300,6 +306,34 @@ test("Game Engine & Schedule API enforces Super Admin RBAC, updates live rules, 
       };
       assert.equal(okRulesBody.data.games[0]?.payoutMultiplier, 10);
       assert.equal(okRulesBody.data.games[0]?.maxBetInr, 2000);
+
+      const bettingUrl = `${baseUrl}/api/game-engine/games/lucky-dice/betting-time`;
+      const bettingHeaders = { "Content-Type": "application/json", Cookie: superCookie };
+      const windowBefore = listBody.data.games[0]?.countdownWindowSeconds;
+      for (const bad of [0, 61, 2.5, "3"]) {
+        const res = await fetch(bettingUrl, {
+          method: "PATCH",
+          headers: bettingHeaders,
+          body: JSON.stringify({ bettingMinutes: bad }),
+        });
+        assert.equal(res.status, 400, `betting time ${String(bad)} is refused`);
+      }
+      const regBetting = await fetch(bettingUrl, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: await loginAs("RA-0001", "regional") },
+        body: JSON.stringify({ bettingMinutes: 3 }),
+      });
+      assert.equal(regBetting.status, 403);
+      const okBetting = await fetch(bettingUrl, {
+        method: "PATCH",
+        headers: bettingHeaders,
+        body: JSON.stringify({ bettingMinutes: 3 }),
+      });
+      assert.equal(okBetting.status, 200);
+      const okBettingGame = ((await okBetting.json()) as { data: GameEngineSnapshotDTO }).data.games[0];
+      assert.equal(okBettingGame?.bettingSeconds, 180);
+      assert.equal(okBettingGame?.countdownWindowSeconds, windowBefore, "the result window is kept");
+      assert.equal(okBettingGame?.roundDurationSeconds, 180 + (windowBefore ?? 0));
 
       const pauseRes = await fetch(
         `${baseUrl}/api/game-engine/games/lucky-dice/status`,

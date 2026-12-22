@@ -8,6 +8,7 @@ import type {
   PausePlatformInput,
   UpdateTimingInput,
 } from "../validators/platform.validator.js";
+import { memoUntilGamesChange } from "../realtime/memo.js";
 
 const DEFAULT_ROW_ID = "default";
 
@@ -182,8 +183,24 @@ export function toPlatformStatusDTO(
   };
 }
 
+/** The settings row, read once and kept until an admin changes it (a platform write raises "games"). */
+const settingsMemo = memoUntilGamesChange(() => drizzlePlatformRepository.getOrCreateSettings());
+
+export const cachedPlatformRepository: PlatformRepository = {
+  ...drizzlePlatformRepository,
+  getOrCreateSettings: () => settingsMemo.get(),
+  async updatePauseState(params) {
+    settingsMemo.clear();
+    return drizzlePlatformRepository.updatePauseState(params);
+  },
+  async updateTiming(params) {
+    settingsMemo.clear();
+    return drizzlePlatformRepository.updateTiming(params);
+  },
+};
+
 export function createPlatformService(
-  repo: PlatformRepository = drizzlePlatformRepository,
+  repo: PlatformRepository = cachedPlatformRepository,
 ) {
   return {
     async getPlatformStatus(now: Date = new Date()): Promise<PlatformStatusDTO> {
