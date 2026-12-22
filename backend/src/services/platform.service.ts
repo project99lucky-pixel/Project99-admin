@@ -23,6 +23,8 @@ export interface PlatformStatusDTO {
   closingTime: string;
   timezone: string;
   pauseReason: string | null;
+  /** opened by the admin outside the daily hours, and open until this moment (ISO); null when the hours decide */
+  openUntil: string | null;
   updatedAt: string;
 }
 
@@ -31,6 +33,8 @@ export interface PlatformRepository {
   updatePauseState(params: {
     isPaused: boolean;
     pauseReason: string | null;
+    /** open outside the daily hours until then; null: follow the hours */
+    openUntil: Date | null;
     adminId: string;
     now: Date;
   }): Promise<PlatformSettingsRecord>;
@@ -80,6 +84,7 @@ export const drizzlePlatformRepository: PlatformRepository = {
       .set({
         isPaused: params.isPaused,
         pauseReason: params.isPaused ? params.pauseReason : null,
+        openUntil: params.openUntil,
         updatedByAdminId: params.adminId,
         updatedAt: params.now,
       })
@@ -153,6 +158,19 @@ export function isWithinOperatingWindow(
   return currentMin >= openMin || currentMin < closeMin;
 }
 
+/** The next moment the daily hours close (`closingTime` in `timezone`), after `now`, to the minute. */
+export function nextClosingAt(now: Date, closingTime: string, timezone: string): Date {
+  const minutesNow = getCurrentMinutesInTimezone(now, timezone);
+  const wait = (parseMinutes(closingTime) - minutesNow + 1440) % 1440 || 1440;
+  const startOfMinute = now.getTime() - (now.getTime() % 60_000);
+  return new Date(startOfMinute + wait * 60_000);
+}
+
+/** Opened by the admin outside the daily hours, and still within that time. */
+function openedByAdmin(record: PlatformSettingsRecord, now: Date): boolean {
+  return !record.isPaused && record.openUntil != null && record.openUntil.getTime() > now.getTime();
+}
+
 export function toPlatformStatusDTO(
   record: PlatformSettingsRecord,
   now: Date = new Date(),
@@ -164,9 +182,11 @@ export function toPlatformStatusDTO(
     record.timezone,
   );
 
+  // the daily hours are the default; the admin's Pause and Resume win over them at any hour
+  const manualOpen = openedByAdmin(record, now);
   const effectiveStatus: EffectivePlatformStatus = record.isPaused
     ? "PAUSED"
-    : withinSchedule
+    : withinSchedule || manualOpen
       ? "OPEN"
       : "CLOSED";
 
@@ -179,6 +199,7 @@ export function toPlatformStatusDTO(
     closingTime: record.closingTime,
     timezone: record.timezone,
     pauseReason: record.pauseReason,
+    openUntil: manualOpen && record.openUntil ? record.openUntil.toISOString() : null,
     updatedAt: record.updatedAt.toISOString(),
   };
 }
@@ -208,14 +229,21 @@ export function createPlatformService(
       return toPlatformStatusDTO(record, now);
     },
 
+    /**
+     * Pause: everything stops, at any hour, until the admin resumes. Resume: inside the daily hours the games simply
+     * follow them; outside them they open at once and stay open until the next closing time, then the hours take over.
+     */
     async setPlatformPaused(
       input: PausePlatformInput,
       adminId: string,
       now: Date = new Date(),
     ): Promise<PlatformStatusDTO> {
+      const current = await repo.getOrCreateSettings();
+      const within = isWithinOperatingWindow(now, current.openingTime, current.closingTime, current.timezone);
       const record = await repo.updatePauseState({
         isPaused: input.isPaused,
         pauseReason: input.isPaused ? input.pauseReason || null : null,
+        openUntil: input.isPaused || within ? null : nextClosingAt(now, current.closingTime, current.timezone),
         adminId,
         now,
       });

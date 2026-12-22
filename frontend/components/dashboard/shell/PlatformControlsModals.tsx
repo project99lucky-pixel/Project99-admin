@@ -20,7 +20,11 @@ export function PlatformPauseModal({
   onClose,
   onUpdated,
 }: PlatformPauseModalProps) {
-  const targetPaused = !platform.isPaused;
+  // open (by the hours or by hand) → pause; paused or closed by the hours → open, at any hour
+  const isOpenNow = !platform.isPaused && (platform.withinSchedule || !!platform.openUntil);
+  const targetPaused = isOpenNow;
+  const opensOutsideHours = !targetPaused && !platform.withinSchedule;
+  const tz = platform.timezone === "Asia/Kolkata" ? "IST" : platform.timezone;
   const [reason, setReason] = useState(platform.pauseReason ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +51,13 @@ export function PlatformPauseModal({
       open={open}
       onClose={onClose}
       titleId="platform-pause-title"
-      title={targetPaused ? "Pause entire platform" : "Resume entire platform"}
+      title={
+        targetPaused
+          ? "Pause entire platform"
+          : opensOutsideHours
+            ? "Open the games now"
+            : "Resume entire platform"
+      }
       closeLabel="Close platform pause modal"
       icon={
         <span
@@ -68,8 +78,10 @@ export function PlatformPauseModal({
     >
       <p className="font-body text-body-md text-on-surface-variant">
         {targetPaused
-          ? "Pausing immediately marks the player application as unavailable regardless of daily opening hours."
-          : "Resuming restores normal platform availability according to the configured operating schedule."}
+          ? "Pausing stops all games at once, at any hour, until you resume."
+          : opensOutsideHours
+            ? `It is outside the daily hours (${platform.openingTime}–${platform.closingTime} ${tz}). The games open now and stay open until ${platform.closingTime} ${tz}; then the daily hours take over again. You can pause at any time.`
+            : "Resuming opens the games again; they follow the daily hours."}
       </p>
 
       <form className="flex flex-col gap-gutter-md" onSubmit={handleSubmit}>
@@ -120,7 +132,9 @@ export function PlatformPauseModal({
               ? "Updating..."
               : targetPaused
                 ? "Confirm Pause"
-                : "Confirm Resume"}
+                : opensOutsideHours
+                  ? "Open Now"
+                  : "Confirm Resume"}
           </button>
         </div>
       </form>

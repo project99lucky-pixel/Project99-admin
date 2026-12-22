@@ -34,6 +34,8 @@ export interface LiveHubAdminOptions {
   authenticate(rawToken: string): Promise<{ role: "super" | "regional" } | null>;
   /** each screen: who may watch it, and how to build its data (null: nothing to show) */
   panels: Record<AdminPanel, { superOnly: boolean; load(gameId?: string): Promise<unknown | null> }>;
+  /** how often a signed-in admin's session is checked again (default: with every heartbeat, 25 s) */
+  recheckMs?: number;
 }
 
 type Watch = { panel: AdminPanel; gameId?: string };
@@ -45,7 +47,7 @@ type Client = WebSocket & {
   watch?: Watch | null;
 };
 
-const PING_MS = 25_000; // under Nginx's default 60 s idle timeout, and drops phones that went away
+const PING_MS = 25_000; // under Nginx's default 60 s idle timeout, and drops phones that went away (and re-checks admins)
 const CHECK_MS = 1000; // how often the snapshot is compared, for changes that come only with the clock
 
 function cookieValue(req: IncomingMessage, name: string): string | null {
@@ -153,15 +155,25 @@ export function attachLiveHub(
     }
   }
 
+  /**
+   * Checks the socket's session cookie. Only a clear "not a valid session" signs it out: a failed check (the database
+   * briefly unreachable) keeps the role it had, so a hiccup doesn't stop an admin's screen. When a watched screen is
+   * stopped, the panel is told, so it goes back to refreshing on the hints instead of waiting for data.
+   */
   async function signIn(ws: Client) {
     if (!admin || !ws.token) return;
+    let role: Client["adminRole"];
     try {
-      const who = await admin.authenticate(ws.token);
-      ws.adminRole = who?.role ?? null;
+      role = (await admin.authenticate(ws.token))?.role ?? null;
     } catch {
-      ws.adminRole = null;
+      return;
     }
-    if (!ws.adminRole) ws.watch = null;
+    ws.adminRole = role;
+    const watch = ws.watch;
+    if (watch && !mayWatch(ws, watch.panel)) {
+      ws.watch = null;
+      send(ws, JSON.stringify({ type: "watching", panel: watch.panel, gameId: watch.gameId ?? null, ok: false }));
+    }
   }
 
   wss.on("connection", (ws: Client, req: IncomingMessage) => {
@@ -237,14 +249,18 @@ export function attachLiveHub(
       }
       c.alive = false;
       c.ping();
-      if (c.adminRole) void signIn(c); // signed out or suspended since: no more screen data
     }
   }, PING_MS);
+  // signed out or suspended since: no more screen data
+  const recheck = setInterval(() => {
+    for (const c of wss.clients as Set<Client>) if (c.adminRole) void signIn(c);
+  }, admin?.recheckMs ?? PING_MS);
 
   return () => {
     stopListening();
     clearInterval(check);
     clearInterval(heartbeat);
+    clearInterval(recheck);
     if (batch) clearImmediate(batch);
     for (const c of wss.clients) c.terminate();
     wss.close();

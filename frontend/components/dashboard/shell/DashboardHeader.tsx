@@ -67,11 +67,15 @@ export function DashboardHeader({
 
   const isSuper = admin.role === "super";
 
+  // the daily hours are the default; Pause and "Open now" win over them at any hour
+  const isOpenNow = !!platform && !platform.isPaused && (platform.withinSchedule || !!platform.openUntil);
   const statusLabel = platform
     ? platform.isPaused
       ? "PAUSED"
-      : platform.withinSchedule
-        ? "OPEN"
+      : isOpenNow
+        ? platform.openUntil
+          ? `OPEN · until ${platform.closingTime}`
+          : "OPEN"
         : "CLOSED"
     : platformError
       ? "OFFLINE"
@@ -81,7 +85,7 @@ export function DashboardHeader({
     ? "border-outline-variant/70 text-on-surface-variant"
     : platform.isPaused
       ? "border-error/50 bg-error-container/50 text-on-error-container"
-      : platform.withinSchedule
+      : isOpenNow
         ? "border-primary/50 bg-primary-container/50 text-on-primary-container"
         : "border-gold-border/60 bg-accent-container/50 text-on-accent-container";
 
@@ -89,7 +93,7 @@ export function DashboardHeader({
     ? "bg-outline"
     : platform.isPaused
       ? "bg-error"
-      : platform.withinSchedule
+      : isOpenNow
         ? "bg-primary"
         : "bg-accent";
 
@@ -206,22 +210,24 @@ export function DashboardHeader({
                     ? "Only Super Admins can pause or resume the platform"
                     : platform?.isPaused
                       ? "Resume entire platform"
-                      : "Pause entire platform"
+                      : isOpenNow
+                        ? "Pause entire platform"
+                        : "Open the games now, outside the daily hours"
                 }
                 className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl font-label text-label-md whitespace-nowrap transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer",
-                  platform?.isPaused
+                  !isOpenNow
                     ? "bg-primary text-on-primary border-primary/70 hover:bg-on-primary-container hover:text-on-primary"
                     : "bg-red-600 text-white border-red-500/80 hover:bg-red-700 shadow-[0_10px_22px_-6px_rgba(220,38,38,0.55),inset_0_1px_1px_rgba(255,255,255,0.28)]",
                 )}
               >
-                {platform?.isPaused ? (
+                {!isOpenNow ? (
                   <PlayCircle className="size-4 shrink-0" aria-hidden="true" />
                 ) : (
                   <PauseCircle className="size-4 shrink-0" aria-hidden="true" />
                 )}
                 <span className="hidden sm:inline">
-                  {platform?.isPaused ? "Resume" : "Pause"}
+                  {platform?.isPaused ? "Resume" : isOpenNow ? "Pause" : "Open now"}
                 </span>
               </button>
 

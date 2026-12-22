@@ -43,6 +43,8 @@ export interface PlatformStatus {
   closingTime: string;
   timezone: string;
   pauseReason: string | null;
+  /** opened by the admin outside the daily hours, open until this moment (ISO); null when the hours decide */
+  openUntil?: string | null;
   updatedAt: string;
 }
 

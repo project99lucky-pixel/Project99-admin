@@ -66,6 +66,7 @@ function platformWith(status: Partial<PlatformStatusDTO>): PlatformService {
     closingTime: "19:00",
     timezone: "Asia/Kolkata",
     pauseReason: null,
+    openUntil: null,
     updatedAt: NOW.toISOString(),
     ...status,
   };

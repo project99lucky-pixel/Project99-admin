@@ -237,6 +237,7 @@ test("Command Center API requires auth and switches datasets by gameId", async (
         closingTime: "23:00",
         timezone: "Asia/Kolkata",
         pauseReason: null,
+        openUntil: null,
         updatedByAdminId: null,
         updatedAt: now,
       };

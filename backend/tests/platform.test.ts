@@ -29,6 +29,7 @@ function createTestRepos(seedAdmins: AdminRecord[]) {
     closingTime: "23:00",
     timezone: "Asia/Kolkata",
     pauseReason: null,
+    openUntil: null,
     updatedByAdminId: null,
     updatedAt: new Date(),
   };
@@ -75,6 +76,7 @@ function createTestRepos(seedAdmins: AdminRecord[]) {
         ...settings,
         isPaused: params.isPaused,
         pauseReason: params.isPaused ? params.pauseReason : null,
+        openUntil: params.openUntil,
         updatedByAdminId: params.adminId,
         updatedAt: params.now,
       };
@@ -313,4 +315,63 @@ test("Platform status, pause/resume, and timing API flows", async (t) => {
     assert.equal(okBody.data.platform.openingTime, "08:30");
     assert.equal(okBody.data.platform.closingTime, "22:30");
   });
+});
+
+/* ---------------- the daily hours are the default; Pause and Resume work at any hour ---------------- */
+
+import { nextClosingAt } from "../src/services/platform.service.js";
+
+test("Resume outside the daily hours opens the games until the next closing time; Pause works at any hour", async () => {
+  // 09:00–19:00 IST; 22:00 IST = 16:30 UTC
+  let row: PlatformSettingsRecord = {
+    id: "default",
+    isPaused: false,
+    openingTime: "09:00",
+    closingTime: "19:00",
+    timezone: "Asia/Kolkata",
+    pauseReason: null,
+    openUntil: null,
+    updatedByAdminId: null,
+    updatedAt: new Date(),
+  };
+  const service = createPlatformService({
+    async getOrCreateSettings() {
+      return row;
+    },
+    async updatePauseState(p) {
+      row = { ...row, isPaused: p.isPaused, pauseReason: p.pauseReason, openUntil: p.openUntil, updatedAt: p.now };
+      return row;
+    },
+    async updateTiming() {
+      return row;
+    },
+  });
+  const ist = (day: number, hhmm: string) => new Date(`2026-12-${String(day).padStart(2, "0")}T${hhmm}:00+05:30`);
+
+  assert.equal((await service.getPlatformStatus(ist(22, "22:00"))).effectiveStatus, "CLOSED", "after hours: closed by default");
+
+  const opened = await service.setPlatformPaused({ isPaused: false, pauseReason: "" }, "admin", ist(22, "22:00"));
+  assert.equal(opened.effectiveStatus, "OPEN");
+  assert.equal(opened.isOpen, true);
+  assert.equal(opened.openUntil, ist(23, "19:00").toISOString(), "open until the next closing time");
+  assert.equal((await service.getPlatformStatus(ist(23, "03:00"))).effectiveStatus, "OPEN", "through the night");
+  assert.equal((await service.getPlatformStatus(ist(23, "18:59"))).effectiveStatus, "OPEN");
+  assert.equal((await service.getPlatformStatus(ist(23, "19:00"))).effectiveStatus, "CLOSED", "then the hours take over");
+  assert.equal((await service.getPlatformStatus(ist(24, "10:00"))).effectiveStatus, "OPEN", "and open again next morning");
+
+  const paused = await service.setPlatformPaused({ isPaused: true, pauseReason: "" }, "admin", ist(23, "02:00"));
+  assert.equal(paused.effectiveStatus, "PAUSED", "Pause works at night too");
+  assert.equal(paused.openUntil, null);
+  assert.equal((await service.getPlatformStatus(ist(23, "12:00"))).effectiveStatus, "PAUSED", "and holds in the daytime until resumed");
+
+  const resumedInHours = await service.setPlatformPaused({ isPaused: false, pauseReason: "" }, "admin", ist(23, "12:00"));
+  assert.equal(resumedInHours.effectiveStatus, "OPEN");
+  assert.equal(resumedInHours.openUntil, null, "inside the hours, Resume just follows them");
+});
+
+test("nextClosingAt finds the next closing time, today or tomorrow", () => {
+  const at = (iso: string) => new Date(iso);
+  assert.equal(nextClosingAt(at("2026-12-22T10:00:30+05:30"), "19:00", "Asia/Kolkata").toISOString(), at("2026-12-22T19:00:00+05:30").toISOString());
+  assert.equal(nextClosingAt(at("2026-12-22T19:00:00+05:30"), "19:00", "Asia/Kolkata").toISOString(), at("2026-12-23T19:00:00+05:30").toISOString());
+  assert.equal(nextClosingAt(at("2026-12-22T23:10:00+05:30"), "02:00", "Asia/Kolkata").toISOString(), at("2026-12-23T02:00:00+05:30").toISOString());
 });

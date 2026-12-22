@@ -17,6 +17,11 @@ export const platformSettings = pgTable("platform_settings", {
     .notNull()
     .default("Asia/Kolkata"),
   pauseReason: text("pause_reason"),
+  /**
+   * The admin opened the games outside the daily hours (Resume while closed): they stay open until this moment (the
+   * next closing time), then the daily hours take over again. Null: the daily hours decide.
+   */
+  openUntil: timestamp("open_until", { withTimezone: true }),
   updatedByAdminId: uuid("updated_by_admin_id").references(() => admins.id, {
     onDelete: "set null",
   }),

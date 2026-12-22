@@ -1,0 +1,1 @@
+ALTER TABLE "platform_settings" ADD COLUMN "open_until" timestamp with time zone;

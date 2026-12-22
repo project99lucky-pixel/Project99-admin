@@ -61,7 +61,9 @@ export function createPlatformControllers(
           success: true,
           message: platform.isPaused
             ? "Platform has been paused."
-            : "Platform has been resumed.",
+            : platform.openUntil
+              ? `Games are open now, outside the daily hours, until ${platform.closingTime} (${platform.timezone}).`
+              : "Platform has been resumed.",
           data: { platform },
         });
       } catch (error) {
