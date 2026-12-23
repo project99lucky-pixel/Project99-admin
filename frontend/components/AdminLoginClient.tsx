@@ -115,14 +115,14 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
                   <h2 className="font-display lg:font-headline text-[22px] leading-[28px] lg:text-headline-lg text-on-surface text-balance">
                     Operator sign in
                   </h2>
-                  <span className="relative inline-flex w-14 h-14 lg:w-16 lg:h-16 aspect-square rounded-full overflow-hidden border border-gold-border/45 shadow-md shrink-0">
+                  <span className="relative inline-flex w-14 h-14 lg:w-16 lg:h-16 aspect-square shrink-0">
                     <Image
                       src={LUCKY_NEW_LOGO}
                       alt="Lucky Zone 247 emblem"
                       fill
                       sizes="64px"
                       priority
-                      className="object-contain scale-[1.03]"
+                      className="object-contain drop-shadow-[0_3px_10px_rgba(0,0,0,0.35)]"
                     />
                   </span>
                 </div>

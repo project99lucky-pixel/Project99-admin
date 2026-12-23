@@ -20,7 +20,7 @@ export function RoyalDrawBrand({
     >
       <div
         className={cn(
-          "relative aspect-square rounded-full overflow-hidden border border-gold-border/45 shadow-md shrink-0",
+          "relative aspect-square shrink-0",
           compact ? "w-9 h-9" : "w-10 h-10 lg:w-12 lg:h-12",
         )}
       >
@@ -30,7 +30,7 @@ export function RoyalDrawBrand({
           fill
           sizes="48px"
           priority
-          className="object-contain scale-[1.03]"
+          className="object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
         />
       </div>
       <div className="flex flex-col">

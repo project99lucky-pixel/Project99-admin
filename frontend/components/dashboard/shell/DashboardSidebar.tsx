@@ -193,16 +193,14 @@ export function DashboardSidebar({
               className="flex items-center gap-3 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
             >
               <span className="relative w-11 h-11 aspect-square shrink-0">
-                <span className="block relative w-full h-full rounded-full overflow-hidden border border-gold-border/45 shadow-md">
-                  <Image
-                    src={LUCKY_NEW_LOGO}
-                    alt="LuckyZone247 emblem"
-                    fill
-                    sizes="44px"
-                    priority
-                    className="object-contain scale-[1.03]"
-                  />
-                </span>
+                <Image
+                  src={LUCKY_NEW_LOGO}
+                  alt="LuckyZone247 emblem"
+                  fill
+                  sizes="44px"
+                  priority
+                  className="object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                />
                 <span
                   aria-hidden="true"
                   className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-primary border-2 border-surface-container-lowest"
