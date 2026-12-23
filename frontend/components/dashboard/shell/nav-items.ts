@@ -6,6 +6,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Ticket,
+  TrendingUp,
   Trophy,
   UserCheck,
   Users,
@@ -19,6 +20,7 @@ export type DashboardSectionId =
   | "withdrawals"
   | "admin-management"
   | "player-management"
+  | "player-analytics"
   | "coupons-hub"
   | "ledger-audit"
   | "game-engine";
@@ -88,6 +90,16 @@ export const DASHBOARD_NAV_ITEMS: ReadonlyArray<DashboardNavItem> = [
     description: "Registered player profiles, KYC status, and activity",
     icon: UserCheck,
     group: "control",
+  },
+  {
+    id: "player-analytics",
+    label: "Win/Loss & Rotation",
+    description:
+      "Player betting history, win/loss stats, and daily admin rotation",
+    icon: TrendingUp,
+    group: "control",
+    superAdminOnly: true,
+    requiredRole: "super",
   },
   {
     id: "coupons-hub",

@@ -8,6 +8,7 @@ import { LiveCommandCenter } from "@/components/dashboard/command-center/LiveCom
 import { CouponsHubPanel } from "@/components/dashboard/coupons/CouponsHubPanel";
 import { GameEnginePanel } from "@/components/dashboard/game-engine/GameEnginePanel";
 import { LedgerAuditPanel } from "@/components/dashboard/ledger/LedgerAuditPanel";
+import { PlayerAnalyticsPanel } from "@/components/dashboard/player-analytics/PlayerAnalyticsPanel";
 import { PlayerManagementPanel } from "@/components/dashboard/players/PlayerManagementPanel";
 import { ResultControlPanel } from "@/components/dashboard/result-control/ResultControlPanel";
 import { ResultsWinnersPanel } from "@/components/dashboard/results-winners/ResultsWinnersPanel";
@@ -187,6 +188,8 @@ export function DashboardShell({
                 admin={admin}
                 onPendingCountChange={setPendingCreditCount}
               />
+            ) : effectiveSection === "player-analytics" ? (
+              <PlayerAnalyticsPanel admin={admin} />
             ) : effectiveSection === "coupons-hub" ? (
               <CouponsHubPanel admin={admin} />
             ) : effectiveSection === "ledger-audit" ? (

@@ -12,6 +12,7 @@ import { createCommandCenterRouter } from "./routes/command-center.routes.js";
 import { createCouponsRouter } from "./routes/coupons.routes.js";
 import { createGameEngineRouter } from "./routes/game-engine.routes.js";
 import { createLedgerRouter } from "./routes/ledger.routes.js";
+import { createPlayerAnalyticsRouter } from "./routes/player-analytics.routes.js";
 import { createPlatformRouter } from "./routes/platform.routes.js";
 import { createPlayersRouter } from "./routes/players.routes.js";
 import { createPlayerAppRouter } from "./routes/player-app.routes.js";
@@ -40,6 +41,10 @@ import {
   createGameEngineService,
   type GameEngineService,
 } from "./services/game-engine.service.js";
+import {
+  createPlayerAnalyticsService,
+  type PlayerAnalyticsService,
+} from "./services/player-analytics.service.js";
 import {
   createLedgerService,
   type LedgerService,
@@ -78,6 +83,7 @@ export function createApp(
   enableLiveAuditHooks = false,
   // the shared, cached snapshot (realtime/games-cache.ts); tests can pass their own
   publicGamesService: Pick<PublicGamesService, "getGames"> = liveGames,
+  playerAnalyticsService: PlayerAnalyticsService = createPlayerAnalyticsService(),
 ) {
   const app = express();
 
@@ -168,6 +174,10 @@ export function createApp(
   );
   app.use("/api/admins", createAdminsRouter(adminsService, authService));
   app.use("/api/players", createPlayersRouter(playersService, authService));
+  app.use(
+    "/api/player-analytics",
+    createPlayerAnalyticsRouter(playerAnalyticsService, authService),
+  );
   app.use("/api/coupons", createCouponsRouter(couponsService, authService));
   app.use("/api/ledger", createLedgerRouter(ledgerService, authService));
   app.use(

@@ -493,3 +493,90 @@ export interface GameEngineItem {
 export interface GameEngineSnapshot {
   games: GameEngineItem[];
 }
+
+export type BetOutcomeFilter = "ALL" | "WON" | "LOST" | "PENDING";
+export type BetHistoryScope = "DAY" | "ALL";
+
+export interface AdminRotationItem {
+  adminKey: string;
+  adminId: string | null;
+  userId: string;
+  name: string;
+  role: "super" | "regional";
+  regionLabel: string;
+  assignedPlayersCount: number;
+  activePlayersToday: number;
+  dailyRotationInr: number;
+  dailyWonInr: number;
+  dailyLostInr: number;
+  dailyPendingInr: number;
+  dailyNetPlayerInr: number;
+  dailyBetCount: number;
+  lifetimeBetInr: number;
+  lifetimeWonInr: number;
+}
+
+export interface PlayerRotationItem {
+  playerId: string;
+  playerCode: string;
+  name: string;
+  adminKey: string;
+  assignedAdminName: string;
+  regionLabel: string;
+  walletBalanceInr: number;
+  dailyRotationInr: number;
+  dailyWonInr: number;
+  dailyLostInr: number;
+  dailyPendingInr: number;
+  dailyNetInr: number;
+  dailyBetCount: number;
+  dailyWinCount: number;
+  dailyLossCount: number;
+  lifetimeBetInr: number;
+  lifetimeWonInr: number;
+  lifetimeNetInr: number;
+}
+
+export interface PlayerBetHistoryItem {
+  id: string;
+  placedAt: string;
+  settledAt: string | null;
+  playerId: string;
+  playerCode: string;
+  playerName: string;
+  adminKey: string;
+  assignedAdminName: string;
+  gameId: string;
+  gameName: string;
+  roundNumber: number;
+  roundCode: string | null;
+  winningNumber: number | null;
+  pickLabel: string;
+  amountInr: number;
+  payoutInr: number | null;
+  lostInr: number;
+  netInr: number | null;
+  outcome: "WON" | "LOST" | "PENDING";
+}
+
+export interface PlayerAnalyticsSnapshot {
+  selectedDate: string;
+  selectedAdminKey: string;
+  selectedPlayerId: string;
+  outcomeFilter: BetOutcomeFilter;
+  historyScope: BetHistoryScope;
+  searchQuery: string;
+  summary: {
+    totalDailyRotationInr: number;
+    totalDailyWonInr: number;
+    totalDailyLostInr: number;
+    totalDailyPendingInr: number;
+    netDailyPlayerInr: number;
+    totalBetsToday: number;
+    activePlayersToday: number;
+  };
+  adminRotations: AdminRotationItem[];
+  playerRotations: PlayerRotationItem[];
+  betHistory: PlayerBetHistoryItem[];
+}
+
