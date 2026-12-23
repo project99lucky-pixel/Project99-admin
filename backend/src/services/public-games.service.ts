@@ -69,6 +69,8 @@ export interface PublicGamesDTO {
   serverTime: string;
   platform: {
     status: EffectivePlatformStatus;
+    /** the admin's reason, while paused: the app shows it on its paused screen */
+    pauseReason: string | null;
     openingTime: string;
     closingTime: string;
     timezone: string;
@@ -176,6 +178,7 @@ export function createPublicGamesService(
         serverTime: new Date().toISOString(),
         platform: {
           status: status.effectiveStatus,
+          pauseReason: status.isPaused ? status.pauseReason : null,
           openingTime: status.openingTime,
           closingTime: status.closingTime,
           timezone: status.timezone,

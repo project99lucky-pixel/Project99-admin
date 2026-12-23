@@ -33,9 +33,10 @@ export function CommandSummaryCards({
   // the server's clock (not this computer's), rounded the way the app rounds, so both show the same second
   const nowMs = useServerNow();
 
-  // the same two phases the player app shows: BETTING (counts to when bets stop), then RESULT (the result and its
-  // show, counting to when the next round's betting starts). The server moves on to the next round once the result
-  // is out, while the app is still showing it: until that round's betting opens, it is still the RESULT phase
+  // one countdown for the whole round: its betting time plus its result time (1 + 1 min for Lucky Dice, 1 + 2 min for
+  // Lucky 36), ending as the next round starts. The badge says which part it is in, the same parts the player app shows.
+  // The server moves on to the next round once the result is out, while the app is still showing it: until that
+  // round starts, the count is the end of the round before
   const secondsUntil = (iso: string) =>
     Math.max(0, Math.ceil((new Date(iso).getTime() - nowMs) / 1000));
   const opensIn = round ? secondsUntil(round.bettingOpensAt) : 0;
@@ -45,16 +46,14 @@ export function CommandSummaryCards({
     !!round && round.status === "LIVE" && opensIn === 0 && bettingSeconds > 0;
   const remainingSeconds = !round
     ? 0
-    : isBetting
-      ? bettingSeconds
-      : opensIn > 0
-        ? opensIn
-        : secondsUntil(round.closesAt);
+    : opensIn > 0
+      ? opensIn
+      : secondsUntil(round.closesAt);
   const timerLabel = !round
     ? "Round Timer"
     : isBetting
-      ? `#${round.roundCode} · Betting closes in`
-      : "Result · next betting in";
+      ? `#${round.roundCode} · Round ends in`
+      : "Result · next round in";
   const badgeText = !round ? "STANDBY" : isBetting ? "BETTING" : "RESULT";
 
   const safe = summary.houseSafeNumber;
