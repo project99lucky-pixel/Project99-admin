@@ -130,8 +130,9 @@ export function createPublicGamesService(
 ) {
   return {
     async getGames(now: Date = new Date()): Promise<PublicGamesDTO> {
-      // settle an overdue round / open the next one first, so the answer is never a round behind
-      await engine.tick(now);
+      // settle an overdue round / open the next one, without waiting for it: the round engine runs on exact timers,
+      // and anything this pass changes is announced and rebuilds the snapshot. Waiting cost a whole pass on every build
+      void engine.tick(now).catch(() => {});
 
       const [status, gameRows] = await Promise.all([
         platform.getPlatformStatus(now),

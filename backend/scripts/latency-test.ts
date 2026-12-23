@@ -206,10 +206,10 @@ async function remote(baseUrl: string, seconds: number) {
 
   // each push: how long after the moment it stands for (a betting close, a result, a new round) it arrived
   let prev: Snap | null = null;
-  const lags: { what: string; ms: number }[] = [];
+  const lags: { what: string; ms: number; serverMs: number | null }[] = [];
   let pushes = 0;
   player.ws.on("message", (raw) => {
-    const m = JSON.parse(String(raw)) as { type?: string; data?: Snap };
+    const m = JSON.parse(String(raw)) as { type?: string; data?: Snap; sentAt?: number };
     if (m.type !== "games" || !m.data) return;
     pushes++;
     const arrivedServer = nowHr() + offset;
@@ -222,7 +222,9 @@ async function remote(baseUrl: string, seconds: number) {
             if (at <= arrivedServer && arrivedServer - at < 5000 && (!bestDue || at > bestDue.at))
               bestDue = { what: `${g.id} ${k}`, at };
           }
-      if (bestDue) lags.push({ what: bestDue.what, ms: arrivedServer - bestDue.at });
+      // sentAt (newer servers): when it left the server, so the server's part and the network's part can be told apart
+      if (bestDue)
+        lags.push({ what: bestDue.what, ms: arrivedServer - bestDue.at, serverMs: typeof m.sentAt === "number" ? m.sentAt - bestDue.at : null });
     }
     prev = m.data;
   });
@@ -247,8 +249,14 @@ async function remote(baseUrl: string, seconds: number) {
   console.log(`  server − this PC (HTTP serverTime, p50)      ${httpOffset.p50} ms  (spread ${Math.round(httpOffset.max - httpOffset.min)} ms)`);
   console.log("\nRound changes → phone (push arrival after the due moment, server time):");
   if (lags.length) {
-    for (const l of lags) console.log(`  ${l.what.padEnd(44)} ${Math.round(l.ms)} ms`);
-    row("all", stats(lags.map((l) => l.ms)));
+    for (const l of lags)
+      console.log(
+        `  ${l.what.padEnd(44)} ${String(Math.round(l.ms)).padStart(4)} ms` +
+          (l.serverMs == null ? "" : `   (server ${Math.round(l.serverMs)} ms + network ${Math.round(l.ms - l.serverMs)} ms)`),
+      );
+    row("all, total", stats(lags.map((l) => l.ms)));
+    const server = lags.filter((l) => l.serverMs != null).map((l) => l.serverMs as number);
+    if (server.length) row("all, server part", stats(server));
   } else console.log("  none seen in this window (watch longer)");
 }
 

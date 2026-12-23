@@ -191,3 +191,47 @@ test("a signed-out admin stops getting screen data and is told; a failed session
   await wait(60);
   assert.equal(got.filter((m) => m.type === "panel").length, panelsBefore, "no screen data after signing out");
 });
+
+test("a made-ahead round goes out at its opening moment, from memory", async (t) => {
+  const opensAt = Date.now() + 150;
+  let builds = 0;
+  let fromMemory = 0;
+  const snap = (now: number) => ({
+    demo: true,
+    serverTime: new Date(now).toISOString(),
+    platform: { status: "OPEN" as const, openingTime: "", closingTime: "", timezone: "" },
+    games: [{ id: "lucky-dice", round: null, nextRound: null, results: [], opened: now >= opensAt }],
+  }) as unknown as PublicGamesDTO;
+  const server = http.createServer();
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const stop = attachLiveHub(server, {
+    getGames: async () => {
+      builds++;
+      return snap(Date.now());
+    },
+    getGamesFromMemory: async () => {
+      fromMemory++;
+      return snap(Date.now());
+    },
+    nextChangeAt: () => (Date.now() < opensAt ? opensAt : null),
+  });
+  t.after(() => {
+    stop();
+    server.close();
+  });
+  const { port } = server.address() as AddressInfo;
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/api/live`);
+  const pushes: { at: number; opened: boolean }[] = [];
+  ws.on("message", (raw) => {
+    const m = JSON.parse(String(raw)) as { type: string; data?: { games: { opened: boolean }[] } };
+    if (m.type === "games") pushes.push({ at: Date.now(), opened: !!m.data?.games[0]?.opened });
+  });
+  await new Promise((r) => ws.once("open", r));
+  t.after(() => ws.close());
+  emitLive("games"); // the engine made the round: nothing visible changes yet, but the hub now knows when
+  await new Promise((r) => setTimeout(r, 400));
+  const opened = pushes.find((p) => p.opened);
+  assert.ok(opened, "pushed when it opened");
+  assert.ok(opened.at - opensAt < 50, `on time (${opened.at - opensAt} ms after)`);
+  assert.ok(fromMemory >= 1, "from memory");
+});

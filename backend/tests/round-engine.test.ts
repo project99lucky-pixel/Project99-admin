@@ -120,25 +120,43 @@ test("round engine opens the next round when the last one's time is up, back to 
   assert.equal(next.roundCode, "LD-20261212-08");
 });
 
-test("round engine opens the next round for bets the moment betting closes, and only one ahead", async () => {
+test("round engine makes the next round just ahead, opening the moment betting closes, and only one ahead", async () => {
   const game = makeGame({ roundDurationSeconds: 100, countdownWindowSeconds: 40, resultDelaySeconds: 15 });
   const at = (s: number) => new Date(NOW.getTime() + s * 1000);
   const rounds = [makeRound({ roundNumber: 7, opensAt: NOW, closesAt: at(100) })];
   const { repo, resultControl } = memoryRepo(game, rounds);
   const engine = createRoundEngine(repo, resultControl, platformWith({}));
 
-  await engine.tick(at(59));
-  assert.equal(rounds.length, 1, "betting still open on round 7");
-  await engine.tick(at(61));
+  await engine.tick(at(56));
+  assert.equal(rounds.length, 1, "betting still open on round 7, and not yet 3 s before it closes");
+  await engine.tick(at(57));
   const next = rounds.find((r) => r.roundNumber === 8);
-  assert.ok(next, "round 8 takes bets while round 7 shows its result");
-  assert.equal(next.opensAt.getTime(), at(60).getTime());
+  assert.ok(next, "round 8 is made 3 s ahead");
+  assert.equal(next.opensAt.getTime(), at(60).getTime(), "and opens exactly when betting closes on round 7");
   assert.equal(next.closesAt.getTime(), at(200).getTime(), "a full round after round 7 ends");
   assert.equal(rounds[0]?.status, "LIVE");
-  for (const s of [70, 99, 101, 130, 159]) await engine.tick(at(s));
-  assert.equal(rounds.length, 2, "round 9 waits until betting closes on round 8");
-  await engine.tick(at(160));
+  for (const s of [61, 70, 99, 101, 130, 156]) await engine.tick(at(s));
+  assert.equal(rounds.length, 2, "round 9 waits until 3 s before betting closes on round 8");
+  await engine.tick(at(157));
   assert.equal(rounds.length, 3);
+  assert.equal(rounds[2]?.opensAt.getTime(), at(160).getTime());
+});
+
+test("a round made ahead stays out of the public feed until it opens, then is there at once", async () => {
+  const { visibleAt, nextOpeningAt } = await import("../src/realtime/games-cache.js");
+  const iso = (s: number) => new Date(NOW.getTime() + s * 1000).toISOString();
+  const r = (n: number, opens: number) => ({ roundNumber: n, roundCode: `R-${n}`, opensAt: iso(opens), bettingClosesAt: iso(opens + 60), resultAt: iso(opens + 82), closesAt: iso(opens + 122) });
+  const data = {
+    demo: true,
+    serverTime: iso(0),
+    platform: { status: "OPEN" as const, openingTime: "09:00", closingTime: "19:00", timezone: "Asia/Kolkata" },
+    games: [{ ...({} as never), id: "lucky-dice", round: r(7, -57), nextRound: r(8, 3), results: [] }],
+  } as unknown as Parameters<typeof visibleAt>[0];
+  const at = (s: number) => NOW.getTime() + s * 1000;
+  assert.equal(visibleAt(data, at(2.999)).games[0]?.nextRound, null, "not before it opens");
+  assert.equal(visibleAt(data, at(3)).games[0]?.nextRound?.roundNumber, 8, "there the moment it opens");
+  assert.equal(nextOpeningAt(data, at(0)), at(3), "and the live connection knows when");
+  assert.equal(nextOpeningAt(data, at(3)), null);
 });
 
 test("a new betting time set by the admin applies from the next round, and the result window stays", async () => {

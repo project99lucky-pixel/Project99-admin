@@ -84,6 +84,13 @@ export const drizzleRoundEngineRepository: RoundEngineRepository = {
 /** A round opened this soon after it was due counts as on time, so the engine's delay never eats into betting. */
 const ON_TIME_MS = 10_000;
 
+/**
+ * The next round is made this long before betting closes on the one before it, with its exact opening time. It is
+ * hidden from the public feed until then (see games-cache.ts), and goes out at that very moment from memory, with no
+ * database work left to do. No bet can reach it before it opens (player-app.service.ts).
+ */
+export const ROUND_LEAD_MS = 3000;
+
 /** "Lucky Dice" → "LD", "Lucky 36" → "L36". */
 function roundPrefix(gameName: string): string {
   const parts = gameName.trim().split(/\s+/);
@@ -119,8 +126,6 @@ export function createRoundEngine(
     const status = await platform.getPlatformStatus(now);
     // PRD: the global pause stops all games, betting and result declaration
     if (status.isPaused) return;
-    let changed = false;
-    let paid = false;
     const due = (at: Date) => {
       if (at.getTime() <= now.getTime()) return; // overdue and still not done: the interval tries again
       nextDue = Math.min(nextDue, at.getTime());
@@ -132,15 +137,17 @@ export function createRoundEngine(
       // read together: announcing a result doesn't change which round is the newest, or its times
       let [latest, newest] = await Promise.all([repo.findLatestRound(game.id), repo.findNewestRound(game.id)]);
 
-      // result due: announced and its bets paid (after downtime two rounds can be due)
+      // result due: announced and its bets paid (after downtime two rounds can be due). Each one goes out the moment
+      // it is saved, without waiting for the rest of this pass
       for (let i = 0; i < 2; i++) {
         if (!latest || latest.status === "FINALIZED" || resultAt(game, latest).getTime() > now.getTime()) break;
         const dueId: string = latest.id;
-        await resultControl.finalizeIfDue(game, latest, now);
+        if (await resultControl.finalizeIfDue(game, latest, now)) {
+          emitLive("games");
+          emitLive("account"); // winners were paid: their apps re-read the wallet
+        }
         latest = await repo.findLatestRound(game.id);
         if (latest?.id === dueId && latest.status !== "FINALIZED") break;
-        changed = true;
-        paid = true;
       }
       if (latest && latest.status !== "FINALIZED") due(resultAt(game, latest));
       if (!status.isOpen || game.isPaused) return;
@@ -148,16 +155,21 @@ export function createRoundEngine(
       const durationMs = game.roundDurationSeconds * 1000;
       if (newest) {
         const locksAt = bettingClosesAt(game, newest);
-        due(locksAt);
+        const makeAt = new Date(locksAt.getTime() - ROUND_LEAD_MS);
+        due(makeAt);
         due(newest.closesAt);
         // never more than one round ahead, whatever the game's timings
-        if (locksAt > now || newest.closesAt.getTime() - now.getTime() > durationMs) return;
+        if (makeAt > now || newest.closesAt.getTime() - now.getTime() > durationMs) return;
       }
 
       const onTime = (at: Date) => at <= now && now.getTime() - at.getTime() < ON_TIME_MS;
-      const opensAt = newest
-        ? ([bettingClosesAt(game, newest), newest.closesAt].find(onTime) ?? now)
-        : now;
+      const nextLock = newest ? bettingClosesAt(game, newest) : null;
+      // made ahead: it opens exactly when betting closes on the round before it
+      const opensAt = nextLock && nextLock > now
+        ? nextLock
+        : newest
+          ? ([bettingClosesAt(game, newest), newest.closesAt].find(onTime) ?? now)
+          : now;
       // back to back with the round before it
       const startsAt = newest && (newest.closesAt > now || onTime(newest.closesAt)) ? newest.closesAt : now;
       const roundNumber = (newest?.roundNumber ?? 0) + 1;
@@ -169,13 +181,11 @@ export function createRoundEngine(
         closesAt: new Date(startsAt.getTime() + durationMs),
       });
       if (inserted) {
-        changed = true;
+        emitLive("games");
         due(bettingClosesAt(game, inserted));
         due(resultAt(game, inserted));
       }
     }));
-    if (changed) emitLive("games");
-    if (paid) emitLive("account"); // winners were paid: their apps re-read the wallet
   }
 
   /** One pass over every game. Calls made while a pass is running wait for it instead of starting another. */

@@ -288,6 +288,10 @@ export function createPlayerAppService(
           if (!round || Date.now() >= bettingClosesAt(game, round).getTime()) {
             throw new BetRefused(409, "Betting has closed");
           }
+          // the engine makes the next round a few seconds ahead (so it is out the moment it opens): not before then
+          if (Date.now() < round.opensAt.getTime()) {
+            throw new BetRefused(409, "Betting on this round has not opened yet");
+          }
           if (game.isPaused || !game.isActive) {
             throw new BetRefused(409, "This game is paused right now");
           }

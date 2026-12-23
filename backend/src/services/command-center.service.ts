@@ -11,7 +11,7 @@ import {
   type GameRecord,
   type RoundNumberStakeRecord,
 } from "../db/schema/index.js";
-import { multiplierFor, round2 } from "../utils/game-rules.js";
+import { bettingClosesAt, multiplierFor, resultAt, round2 } from "../utils/game-rules.js";
 
 export type RiskLevel = "safe" | "moderate" | "high";
 
@@ -65,6 +65,10 @@ export interface CommandCenterSnapshotDTO {
     status: string;
     opensAt: string;
     closesAt: string;
+    /** When players can no longer bet: before closesAt by the game's countdown window */
+    bettingClosesAt: string;
+    /** When the result is announced (and the next round's betting is already open) */
+    resultAt: string;
     serverTime: string;
   } | null;
   summary: {
@@ -339,6 +343,8 @@ export function createCommandCenterService(
         repo.listGameCashflow(selectedGame.id),
       ]);
 
+      const gameRow = gameRows.find((g) => g.id === selectedGame.id)!;
+
       const stakeRows = latestRound
         ? await repo.listRoundStakes(latestRound.id)
         : [];
@@ -427,6 +433,8 @@ export function createCommandCenterService(
                 status: latestRound.status,
                 opensAt: latestRound.opensAt.toISOString(),
                 closesAt: latestRound.closesAt.toISOString(),
+                bettingClosesAt: bettingClosesAt(gameRow, latestRound).toISOString(),
+                resultAt: resultAt(gameRow, latestRound).toISOString(),
                 serverTime: now.toISOString(),
               }
             : null,

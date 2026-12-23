@@ -33,17 +33,21 @@ export function CommandSummaryCards({
   // the server's clock (not this computer's), rounded the way the app rounds, so both show the same second
   const nowMs = useServerNow();
 
-  const closesAtMs = round ? new Date(round.closesAt).getTime() : 0;
-  const remainingSeconds = round
-    ? Math.max(0, Math.ceil((closesAtMs - nowMs) / 1000))
-    : 0;
+  // one loop per round: count down to when betting locks, then to the result. Once the result is out the
+  // server sends the next round (already taking bets) and the loop starts again
+  const secondsUntil = (iso: string) =>
+    Math.max(0, Math.ceil((new Date(iso).getTime() - nowMs) / 1000));
+  const bettingSeconds = round ? secondsUntil(round.bettingClosesAt) : 0;
+  const resultSeconds = round ? secondsUntil(round.resultAt) : 0;
 
-  const isClosed = !round || remainingSeconds === 0 || round.status !== "LIVE";
-  const badgeText = !round
-    ? "STANDBY"
-    : isClosed
-      ? "LOCKED"
-      : "COUNTDOWN";
+  const isBetting = !!round && round.status === "LIVE" && bettingSeconds > 0;
+  const remainingSeconds = isBetting ? bettingSeconds : resultSeconds;
+  const timerLabel = !round
+    ? "Round Timer"
+    : isBetting
+      ? `#${round.roundCode} · Betting closes in`
+      : `#${round.roundCode} · Result in`;
+  const badgeText = !round ? "STANDBY" : isBetting ? "BETTING" : "RESULT";
 
   const safe = summary.houseSafeNumber;
   const peak = summary.peakLiability;
@@ -84,7 +88,7 @@ export function CommandSummaryCards({
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-col gap-1.5 min-w-0">
             <span className="font-mono text-label-md text-on-surface-variant truncate">
-              {round ? `#${round.roundCode} Timer` : "Round Timer"}
+              {timerLabel}
             </span>
             <span className="font-mono text-display-lg-mobile text-accent tabular-nums">
               {round ? formatCountdown(remainingSeconds) : "--:--"}
@@ -93,7 +97,7 @@ export function CommandSummaryCards({
           <span
             className={cn(
               "px-2.5 py-1 rounded-lg font-mono text-[10px] font-semibold border shrink-0",
-              isClosed
+              !isBetting
                 ? "bg-error-container border-error/50 text-on-error-container"
                 : "bg-accent-container border-gold-border/70 text-accent",
             )}
@@ -101,12 +105,6 @@ export function CommandSummaryCards({
             {badgeText}
           </span>
         </div>
-
-        <span className="font-body text-label-sm text-on-surface-variant">
-          {isClosed
-            ? "Betting closed — Ready for Result Control"
-            : "Betting window live — Accepting entries"}
-        </span>
       </div>
 
       <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col justify-between gap-3">

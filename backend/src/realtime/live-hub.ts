@@ -67,7 +67,11 @@ const PANELS = new Set<AdminPanel>(["result-control", "command-center"]);
 
 export function attachLiveHub(
   server: Server,
-  games: { getGames(): Promise<PublicGamesDTO> },
+  games: {
+    getGames(): Promise<PublicGamesDTO>;
+    getGamesFromMemory?(): Promise<PublicGamesDTO>;
+    nextChangeAt?(): number | null;
+  },
   admin?: LiveHubAdminOptions,
 ): () => void {
   const wss = new WebSocketServer({ server, path: "/api/live", maxPayload: 1024 });
@@ -83,7 +87,7 @@ export function attachLiveHub(
   /** Sends the snapshot to everyone, if it differs from the last one sent (the server time aside). */
   let pushing = false;
   let pushAgain = false;
-  async function pushGames() {
+  async function pushGames(fromMemory = false) {
     if (!wss.clients.size) return;
     if (pushing) {
       pushAgain = true; // a change came while building: build once more right after, not at the next check
@@ -93,18 +97,34 @@ export function attachLiveHub(
     try {
       do {
         pushAgain = false;
-        const data = await games.getGames();
+        const data = fromMemory && games.getGamesFromMemory ? await games.getGamesFromMemory() : await games.getGames();
+        fromMemory = false;
         const { serverTime: _time, ...rest } = data;
         const key = JSON.stringify(rest);
         if (key === lastKey) continue;
         lastKey = key;
-        broadcast(JSON.stringify({ type: "games", data }));
+        // sentAt: the server's clock as it goes out, so the latency check can tell server time from network time
+        broadcast(JSON.stringify({ type: "games", data, sentAt: Date.now() }));
       } while (pushAgain);
+      planNextChange();
     } catch (error) {
       console.error("Live: could not build the games snapshot:", error);
     } finally {
       pushing = false;
     }
+  }
+
+  /** A made-ahead round goes out the moment it opens, from memory (no database work then). */
+  let changeTimer: ReturnType<typeof setTimeout> | null = null;
+  function planNextChange() {
+    if (changeTimer) clearTimeout(changeTimer);
+    changeTimer = null;
+    const at = games.nextChangeAt?.();
+    if (at == null) return;
+    changeTimer = setTimeout(() => {
+      changeTimer = null;
+      void pushGames(true);
+    }, Math.max(0, at - Date.now()));
   }
 
   /* ---------- admin screens ---------- */
@@ -261,6 +281,7 @@ export function attachLiveHub(
     clearInterval(check);
     clearInterval(heartbeat);
     clearInterval(recheck);
+    if (changeTimer) clearTimeout(changeTimer);
     if (batch) clearImmediate(batch);
     for (const c of wss.clients) c.terminate();
     wss.close();
