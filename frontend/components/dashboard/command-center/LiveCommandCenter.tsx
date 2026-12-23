@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useLivePanel, useLiveRefresh } from "@/lib/live";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import { getCommandCenterSnapshot } from "@/lib/command-center";
-import type { AdminProfile, CommandCenterSnapshot } from "@/lib/types";
+import type {
+  AdminProfile,
+  CommandCenterSnapshot,
+  PlatformStatus,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CommandSummaryCards } from "./CommandSummaryCards";
 import { NumberExposureChart } from "./NumberExposureChart";
@@ -13,11 +17,13 @@ import { RiskHeatmapAndSuggestions } from "./RiskHeatmapAndSuggestions";
 
 interface LiveCommandCenterProps {
   admin: AdminProfile;
+  platform?: PlatformStatus | null;
   onOpenResultControl: (gameId: string, numberValue?: number) => void;
 }
 
 export function LiveCommandCenter({
   admin,
+  platform = null,
   onOpenResultControl,
 }: LiveCommandCenterProps) {
   const [selectedGameId, setSelectedGameId] = useState<string | undefined>(
@@ -194,7 +200,7 @@ export function LiveCommandCenter({
         snapshot &&
         snapshot.selectedGame && (
           <>
-            <CommandSummaryCards snapshot={snapshot} />
+            <CommandSummaryCards snapshot={snapshot} platform={platform} />
 
             <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
               <div className="xl:col-span-7 flex flex-col">

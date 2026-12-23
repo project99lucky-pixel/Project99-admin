@@ -106,6 +106,7 @@ export const drizzlePlatformRepository: PlatformRepository = {
         openingTime: params.openingTime,
         closingTime: params.closingTime,
         timezone: params.timezone ?? current.timezone,
+        openUntil: null,
         updatedByAdminId: params.adminId,
         updatedAt: params.now,
       })

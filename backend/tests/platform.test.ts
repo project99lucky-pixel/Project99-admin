@@ -88,6 +88,7 @@ function createTestRepos(seedAdmins: AdminRecord[]) {
         openingTime: params.openingTime,
         closingTime: params.closingTime,
         timezone: params.timezone ?? settings.timezone,
+        openUntil: null,
         updatedByAdminId: params.adminId,
         updatedAt: params.now,
       };
@@ -342,7 +343,15 @@ test("Resume outside the daily hours opens the games until the next closing time
       row = { ...row, isPaused: p.isPaused, pauseReason: p.pauseReason, openUntil: p.openUntil, updatedAt: p.now };
       return row;
     },
-    async updateTiming() {
+    async updateTiming(p) {
+      row = {
+        ...row,
+        openingTime: p.openingTime,
+        closingTime: p.closingTime,
+        timezone: p.timezone ?? row.timezone,
+        openUntil: null,
+        updatedAt: p.now,
+      };
       return row;
     },
   });
@@ -367,6 +376,16 @@ test("Resume outside the daily hours opens the games until the next closing time
   const resumedInHours = await service.setPlatformPaused({ isPaused: false, pauseReason: "" }, "admin", ist(23, "12:00"));
   assert.equal(resumedInHours.effectiveStatus, "OPEN");
   assert.equal(resumedInHours.openUntil, null, "inside the hours, Resume just follows them");
+
+  await service.setPlatformPaused({ isPaused: false, pauseReason: "" }, "admin", ist(23, "22:00"));
+  const changedSchedule = await service.updatePlatformTiming(
+    { openingTime: "13:00", closingTime: "19:00" },
+    "admin",
+    ist(24, "11:00"),
+  );
+  assert.equal(changedSchedule.withinSchedule, false);
+  assert.equal(changedSchedule.openUntil, null, "updating operating hours clears prior manual openUntil");
+  assert.equal(changedSchedule.effectiveStatus, "CLOSED");
 });
 
 test("nextClosingAt finds the next closing time, today or tomorrow", () => {

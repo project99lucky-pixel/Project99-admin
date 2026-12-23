@@ -2,11 +2,12 @@
 
 import { Flame, Link2, ShieldCheck } from "lucide-react";
 import { useServerNow } from "@/lib/live";
-import type { CommandCenterSnapshot } from "@/lib/types";
+import type { CommandCenterSnapshot, PlatformStatus } from "@/lib/types";
 import { cn, formatINR } from "@/lib/utils";
 
 interface CommandSummaryCardsProps {
   snapshot: CommandCenterSnapshot;
+  platform?: PlatformStatus | null;
 }
 
 function formatCountdown(remainingSeconds: number): string {
@@ -22,8 +23,13 @@ function formatCountdown(remainingSeconds: number): string {
   return `${mm}:${ss}`;
 }
 
-export function CommandSummaryCards({ snapshot }: CommandSummaryCardsProps) {
+export function CommandSummaryCards({
+  snapshot,
+  platform = null,
+}: CommandSummaryCardsProps) {
   const { round, summary } = snapshot;
+  const isOutsideWorkingHours =
+    !!platform && !platform.withinSchedule && !platform.openUntil;
   // the server's clock (not this computer's), rounded the way the app rounds, so both show the same second
   const nowMs = useServerNow();
 
@@ -105,13 +111,19 @@ export function CommandSummaryCards({ snapshot }: CommandSummaryCardsProps) {
 
       <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col justify-between gap-3">
         <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 min-w-0">
             <span className="font-label text-label-md text-on-surface-variant">
               House-Safe Numbers
             </span>
-            <span className="font-mono text-display-lg-mobile text-primary tabular-nums">
-              {safe ? `${safe.safeCount} / ${summary.totalSlots}` : "0 / 0"}
-            </span>
+            {isOutsideWorkingHours ? (
+              <span className="font-headline text-title-lg sm:text-headline-md text-primary leading-snug">
+                Waiting for the game start
+              </span>
+            ) : (
+              <span className="font-mono text-display-lg-mobile text-primary tabular-nums">
+                {safe ? `${safe.safeCount} / ${summary.totalSlots}` : "0 / 0"}
+              </span>
+            )}
           </div>
           <span className="w-9 h-9 rounded-xl bg-primary-container/90 border border-primary/50 flex items-center justify-center shrink-0">
             <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
@@ -119,7 +131,9 @@ export function CommandSummaryCards({ snapshot }: CommandSummaryCardsProps) {
         </div>
 
         <div className="font-mono text-label-sm text-on-surface-variant truncate">
-          {safe ? (
+          {isOutsideWorkingHours ? (
+            "Platform closed"
+          ) : safe ? (
             <>
               Best pick:{" "}
               <span className="text-primary font-semibold">

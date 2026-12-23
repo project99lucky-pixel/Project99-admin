@@ -164,6 +164,7 @@ export function DashboardShell({
             {effectiveSection === "command-center" ? (
               <LiveCommandCenter
                 admin={admin}
+                platform={platform}
                 onOpenResultControl={handleOpenResultControl}
               />
             ) : effectiveSection === "result-control" ? (
