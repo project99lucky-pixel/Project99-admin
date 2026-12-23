@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   admins,
@@ -9,6 +9,10 @@ import {
   type LedgerTransactionRecord,
 } from "../db/schema/index.js";
 import type { PublicAdminProfile } from "../types/express.js";
+import {
+  istDateRangeBounds,
+  type EraseLedgerInput,
+} from "../validators/ledger.validator.js";
 
 export interface LedgerTransactionDTO {
   id: string;
@@ -66,12 +70,22 @@ export interface QueuedAuditEntry {
   scopeAdminName: string;
 }
 
+export interface EraseLedgerResultDTO {
+  deletedTransactions: number;
+  deletedAuditLogs: number;
+}
+
 export interface LedgerRepository {
   listTransactions(limit?: number): Promise<LedgerTransactionRecord[]>;
   listAuditLogs(limit?: number): Promise<AuditLogRecord[]>;
   listRegionalAdminNames(): Promise<string[]>;
   insertLedgerTransactions(entries: QueuedLedgerEntry[]): Promise<void>;
   insertAuditLog(entry: QueuedAuditEntry): Promise<void>;
+  eraseData(params: {
+    mode: "range" | "all";
+    start?: Date;
+    end?: Date;
+  }): Promise<EraseLedgerResultDTO>;
 }
 
 export const drizzleLedgerRepository: LedgerRepository = {
@@ -125,6 +139,55 @@ export const drizzleLedgerRepository: LedgerRepository = {
       actorName: entry.actorName,
       scopeAdminName: entry.scopeAdminName,
       occurredAt: new Date(),
+    });
+  },
+
+  async eraseData(params) {
+    return db.transaction(async (tx) => {
+      if (params.mode === "all") {
+        const deletedTxns = await tx
+          .delete(ledgerTransactions)
+          .returning({ id: ledgerTransactions.id });
+        const deletedAudits = await tx
+          .delete(auditLogs)
+          .returning({ id: auditLogs.id });
+        return {
+          deletedTransactions: deletedTxns.length,
+          deletedAuditLogs: deletedAudits.length,
+        };
+      }
+
+      if (!params.start || !params.end) {
+        return {
+          deletedTransactions: 0,
+          deletedAuditLogs: 0,
+        };
+      }
+
+      const deletedTxns = await tx
+        .delete(ledgerTransactions)
+        .where(
+          and(
+            gte(ledgerTransactions.occurredAt, params.start),
+            lte(ledgerTransactions.occurredAt, params.end),
+          ),
+        )
+        .returning({ id: ledgerTransactions.id });
+
+      const deletedAudits = await tx
+        .delete(auditLogs)
+        .where(
+          and(
+            gte(auditLogs.occurredAt, params.start),
+            lte(auditLogs.occurredAt, params.end),
+          ),
+        )
+        .returning({ id: auditLogs.id });
+
+      return {
+        deletedTransactions: deletedTxns.length,
+        deletedAuditLogs: deletedAudits.length,
+      };
     });
   },
 };
@@ -334,6 +397,47 @@ export function createLedgerService(
       if (input.auditEntry) {
         await repo.insertAuditLog(input.auditEntry);
       }
+    },
+
+    async eraseData(
+      actor: PublicAdminProfile,
+      input: EraseLedgerInput,
+    ): Promise<
+      | { ok: true; data: EraseLedgerResultDTO }
+      | { ok: false; status: 400 | 403; message: string }
+    > {
+      if (actor.role !== "super") {
+        return {
+          ok: false,
+          status: 403,
+          message: "Only Super Admins can erase ledger and audit data.",
+        };
+      }
+
+      if (input.mode === "all") {
+        const data = await repo.eraseData({ mode: "all" });
+        return { ok: true, data };
+      }
+
+      const { start, end } = istDateRangeBounds(input.fromDate, input.toDate);
+      if (
+        Number.isNaN(start.getTime()) ||
+        Number.isNaN(end.getTime()) ||
+        start > end
+      ) {
+        return {
+          ok: false,
+          status: 400,
+          message: "Start date must be on or before end date.",
+        };
+      }
+
+      const data = await repo.eraseData({
+        mode: "range",
+        start,
+        end,
+      });
+      return { ok: true, data };
     },
   };
 }

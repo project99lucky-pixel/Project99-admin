@@ -3,16 +3,24 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  CheckCircle2,
   Download,
   Search,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import {
   downloadLedgerCsv,
+  eraseLedgerData,
   getLedgerAndAuditSnapshot,
 } from "@/lib/ledger";
-import type { AdminProfile, LedgerAndAuditSnapshot } from "@/lib/types";
+import type {
+  AdminProfile,
+  EraseLedgerPayload,
+  LedgerAndAuditSnapshot,
+} from "@/lib/types";
 import { cn, formatINR } from "@/lib/utils";
+import { EraseLedgerModal } from "./EraseLedgerModal";
 
 interface LedgerAuditPanelProps {
   admin: AdminProfile;
@@ -79,6 +87,10 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
   const [snapshot, setSnapshot] = useState<LedgerAndAuditSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [eraseOpen, setEraseOpen] = useState(false);
+  const [erasing, setErasing] = useState(false);
+  const [eraseError, setEraseError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadLedger = useCallback(async (scope: string, q: string) => {
@@ -108,6 +120,14 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
     return () => window.clearTimeout(timer);
   }, [selectedScope, appliedQuery, loadLedger]);
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => {
+      setNotice(null);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   async function handleExportCsv() {
     setExporting(true);
     setError(null);
@@ -116,6 +136,30 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
       setError(res.message ?? "Export could not be generated. Please try again.");
     }
     setExporting(false);
+  }
+
+  async function handleEraseSubmit(payload: EraseLedgerPayload) {
+    if (!isSuper) return;
+    setErasing(true);
+    setEraseError(null);
+    setNotice(null);
+
+    const res = await eraseLedgerData(payload);
+    if (!res.success || !res.data) {
+      setEraseError(
+        res.message ?? "Unable to erase ledger and audit records. Please try again.",
+      );
+      setErasing(false);
+      return;
+    }
+
+    const { deletedTransactions, deletedAuditLogs } = res.data;
+    setNotice(
+      `Erased ${deletedTransactions} ledger ${deletedTransactions === 1 ? "transaction" : "transactions"} and ${deletedAuditLogs} audit ${deletedAuditLogs === 1 ? "entry" : "entries"}.`,
+    );
+    setErasing(false);
+    setEraseOpen(false);
+    await loadLedger(selectedScope, appliedQuery);
   }
 
   if (loading && !snapshot) {
@@ -155,16 +199,42 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={exporting}
-          onClick={() => void handleExportCsv()}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-accent text-on-accent clay-btn-yellow font-mono text-label-md font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
-        >
-          <Download className="size-4" aria-hidden="true" />
-          <span>{exporting ? "Exporting..." : "Export Ledger (CSV)"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isSuper && (
+            <button
+              type="button"
+              onClick={() => {
+                setEraseError(null);
+                setEraseOpen(true);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-rose-500/45 bg-rose-500/12 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 font-mono text-label-md font-bold uppercase tracking-wider cursor-pointer transition-colors"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              <span>Erase Data</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => void handleExportCsv()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-accent text-on-accent clay-btn-yellow font-mono text-label-md font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
+          >
+            <Download className="size-4" aria-hidden="true" />
+            <span>{exporting ? "Exporting..." : "Export Ledger (CSV)"}</span>
+          </button>
+        </div>
       </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 flex items-center gap-2.5 font-body text-body-md text-emerald-800 dark:text-emerald-300"
+        >
+          <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
 
       <section
         aria-label="Ledger calculated totals"
@@ -445,6 +515,16 @@ export function LedgerAuditPanel({ admin }: LedgerAuditPanelProps) {
           </div>
         )}
       </section>
+
+      {isSuper && (
+        <EraseLedgerModal
+          open={eraseOpen}
+          busy={erasing}
+          error={eraseError}
+          onClose={() => setEraseOpen(false)}
+          onSubmit={handleEraseSubmit}
+        />
+      )}
     </div>
   );
 }

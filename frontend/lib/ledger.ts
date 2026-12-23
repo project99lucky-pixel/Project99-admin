@@ -1,6 +1,8 @@
 import type {
   ApiResponse,
   AuthResult,
+  EraseLedgerPayload,
+  EraseLedgerResult,
   LedgerAndAuditSnapshot,
 } from "./types";
 
@@ -134,6 +136,64 @@ export async function downloadLedgerCsv(
         error instanceof TypeError
           ? "Connection lost. Check your network connection and retry."
           : exportFallback,
+    };
+  }
+}
+
+export async function eraseLedgerData(
+  payload: EraseLedgerPayload,
+): Promise<AuthResult<EraseLedgerResult>> {
+  const fallback = "Unable to erase ledger and audit records. Please try again.";
+
+  try {
+    if (!API_BASE_URL) {
+      return {
+        success: false,
+        message: "Connection lost. Check your network connection and retry.",
+      };
+    }
+
+    const response = await fetch(`${API_BASE_URL}/api/ledger`, {
+      method: "DELETE",
+      credentials: "include",
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const result = (await response
+      .json()
+      .catch(() => null)) as ApiResponse<EraseLedgerResult> | null;
+
+    if (!response.ok || !result?.success || !result.data) {
+      const safeMessage =
+        response.status === 401
+          ? "Your session has expired. Please sign in again to continue."
+          : response.status === 403
+            ? "You don't have permission to perform this action."
+            : response.status >= 500
+              ? fallback
+              : result?.message || fallback;
+      return {
+        success: false,
+        message: safeMessage,
+      };
+    }
+
+    return {
+      success: true,
+      data: result.data,
+      ...(result.message ? { message: result.message } : {}),
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof TypeError
+          ? "Connection lost. Check your network connection and retry."
+          : fallback,
     };
   }
 }

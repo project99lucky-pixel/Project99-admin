@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import type { LedgerService } from "../services/ledger.service.js";
+import { eraseLedgerSchema } from "../validators/ledger.validator.js";
 
 export function createLedgerController(service: LedgerService) {
   return {
@@ -75,6 +76,53 @@ export function createLedgerController(service: LedgerService) {
           `attachment; filename="${result.filename}"`,
         );
         res.status(200).send(result.csv);
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    eraseData: async (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ): Promise<void> => {
+      try {
+        if (!req.admin) {
+          res.status(401).json({
+            success: false,
+            message: "Authentication required.",
+          });
+          return;
+        }
+
+        const parsed = eraseLedgerSchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({
+            success: false,
+            message:
+              parsed.error.issues[0]?.message ??
+              "Invalid erase request parameters.",
+          });
+          return;
+        }
+
+        const result = await service.eraseData(req.admin, parsed.data);
+        if (!result.ok) {
+          res.status(result.status).json({
+            success: false,
+            message: result.message,
+          });
+          return;
+        }
+
+        res.status(200).json({
+          success: true,
+          message:
+            parsed.data.mode === "all"
+              ? "All ledger and audit records erased."
+              : "Selected ledger and audit records erased.",
+          data: result.data,
+        });
       } catch (err) {
         next(err);
       }

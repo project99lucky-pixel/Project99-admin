@@ -183,6 +183,40 @@ test("Ledger & Audit Trail API computes totals, filters by admin scope & search 
     },
     async insertLedgerTransactions() {},
     async insertAuditLog() {},
+    async eraseData(params) {
+      let deletedTransactions = 0;
+      let deletedAuditLogs = 0;
+
+      if (params.mode === "all") {
+        deletedTransactions = txnRows.length;
+        deletedAuditLogs = auditRows.length;
+        txnRows.length = 0;
+        auditRows.length = 0;
+        return { deletedTransactions, deletedAuditLogs };
+      }
+
+      if (params.start && params.end) {
+        const startMs = params.start.getTime();
+        const endMs = params.end.getTime();
+
+        for (let i = txnRows.length - 1; i >= 0; i--) {
+          const ts = txnRows[i]!.occurredAt.getTime();
+          if (ts >= startMs && ts <= endMs) {
+            txnRows.splice(i, 1);
+            deletedTransactions++;
+          }
+        }
+        for (let i = auditRows.length - 1; i >= 0; i--) {
+          const ts = auditRows[i]!.occurredAt.getTime();
+          if (ts >= startMs && ts <= endMs) {
+            auditRows.splice(i, 1);
+            deletedAuditLogs++;
+          }
+        }
+      }
+
+      return { deletedTransactions, deletedAuditLogs };
+    },
   };
 
   const authService = createAuthService(authRepo);
@@ -287,6 +321,104 @@ test("Ledger & Audit Trail API computes totals, filters by admin scope & search 
         headers: { Cookie: regionalCookie },
       });
       assert.equal(forbidden.status, 403);
+    },
+  );
+
+  await t.test(
+    "Super Admin can erase by IST date range and erase all, while Regional Admin is forbidden",
+    async () => {
+      const oldDate = new Date("2026-12-01T10:00:00.000+05:30");
+      txnRows.push({
+        id: crypto.randomUUID(),
+        txnCode: "TXN-4001",
+        scopeAdminId: superAdmin.id,
+        scopeAdminName: "Super Admin",
+        category: "Round Pool Inflow",
+        counterparty: "Old Round",
+        direction: "IN",
+        amountInr: 1000,
+        occurredAt: oldDate,
+        createdAt: oldDate,
+      });
+      auditRows.push({
+        id: crypto.randomUUID(),
+        action: "SESSION_LOGIN",
+        message: "Old login",
+        actorAdminId: superAdmin.id,
+        actorName: "Super Admin",
+        scopeAdminName: "Super Admin",
+        occurredAt: oldDate,
+        createdAt: oldDate,
+      });
+
+      const unauthRes = await fetch(`${baseUrl}/api/ledger`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "all" }),
+      });
+      assert.equal(unauthRes.status, 401);
+
+      const regionalErase = await fetch(`${baseUrl}/api/ledger`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: regionalCookie,
+        },
+        body: JSON.stringify({ mode: "all" }),
+      });
+      assert.equal(regionalErase.status, 403);
+
+      const invalidRange = await fetch(`${baseUrl}/api/ledger`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: superCookie,
+        },
+        body: JSON.stringify({
+          mode: "range",
+          fromDate: "2026-12-10",
+          toDate: "2026-12-01",
+        }),
+      });
+      assert.equal(invalidRange.status, 400);
+
+      const rangeRes = await fetch(`${baseUrl}/api/ledger`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: superCookie,
+        },
+        body: JSON.stringify({
+          mode: "range",
+          fromDate: "2026-12-01",
+          toDate: "2026-12-01",
+        }),
+      });
+      assert.equal(rangeRes.status, 200);
+      const rangeBody = (await rangeRes.json()) as {
+        data: { deletedTransactions: number; deletedAuditLogs: number };
+      };
+      assert.equal(rangeBody.data.deletedTransactions, 1);
+      assert.equal(rangeBody.data.deletedAuditLogs, 1);
+      assert.equal(txnRows.length, 4);
+      assert.equal(auditRows.length, 2);
+
+      const allRes = await fetch(`${baseUrl}/api/ledger`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: superCookie,
+        },
+        body: JSON.stringify({ mode: "all" }),
+      });
+      assert.equal(allRes.status, 200);
+      const allBody = (await allRes.json()) as {
+        data: { deletedTransactions: number; deletedAuditLogs: number };
+      };
+      assert.equal(allBody.data.deletedTransactions, 4);
+      assert.equal(allBody.data.deletedAuditLogs, 2);
+      assert.equal(txnRows.length, 0);
+      assert.equal(auditRows.length, 0);
     },
   );
 });

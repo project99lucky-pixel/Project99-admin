@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { createLedgerController } from "../controllers/ledger.controller.js";
-import { createRequireAuth } from "../middleware/auth.middleware.js";
+import {
+  createRequireAuth,
+  requireRole,
+} from "../middleware/auth.middleware.js";
 import { createAuthService, type AuthService } from "../services/auth.service.js";
 import {
   createLedgerService,
@@ -19,6 +22,7 @@ export function createLedgerRouter(
 
   router.get("/", controller.getLedgerAndAudit);
   router.get("/export", controller.exportCsv);
+  router.delete("/", requireRole("super"), controller.eraseData);
 
   return router;
 }

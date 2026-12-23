@@ -471,6 +471,21 @@ export interface LedgerAndAuditSnapshot {
   auditLogs: AuditLogEntryItem[];
 }
 
+export type EraseLedgerPayload =
+  | {
+      mode: "range";
+      fromDate: string;
+      toDate: string;
+    }
+  | {
+      mode: "all";
+    };
+
+export interface EraseLedgerResult {
+  deletedTransactions: number;
+  deletedAuditLogs: number;
+}
+
 export interface GameEngineItem {
   id: string;
   name: string;
