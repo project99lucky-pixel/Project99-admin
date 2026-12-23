@@ -33,20 +33,28 @@ export function CommandSummaryCards({
   // the server's clock (not this computer's), rounded the way the app rounds, so both show the same second
   const nowMs = useServerNow();
 
-  // one loop per round: count down to when betting locks, then to the result. Once the result is out the
-  // server sends the next round (already taking bets) and the loop starts again
+  // the same two phases the player app shows: BETTING (counts to when bets stop), then RESULT (the result and its
+  // show, counting to when the next round's betting starts). The server moves on to the next round once the result
+  // is out, while the app is still showing it: until that round's betting opens, it is still the RESULT phase
   const secondsUntil = (iso: string) =>
     Math.max(0, Math.ceil((new Date(iso).getTime() - nowMs) / 1000));
+  const opensIn = round ? secondsUntil(round.bettingOpensAt) : 0;
   const bettingSeconds = round ? secondsUntil(round.bettingClosesAt) : 0;
-  const resultSeconds = round ? secondsUntil(round.resultAt) : 0;
 
-  const isBetting = !!round && round.status === "LIVE" && bettingSeconds > 0;
-  const remainingSeconds = isBetting ? bettingSeconds : resultSeconds;
+  const isBetting =
+    !!round && round.status === "LIVE" && opensIn === 0 && bettingSeconds > 0;
+  const remainingSeconds = !round
+    ? 0
+    : isBetting
+      ? bettingSeconds
+      : opensIn > 0
+        ? opensIn
+        : secondsUntil(round.closesAt);
   const timerLabel = !round
     ? "Round Timer"
     : isBetting
       ? `#${round.roundCode} · Betting closes in`
-      : `#${round.roundCode} · Result in`;
+      : "Result · next betting in";
   const badgeText = !round ? "STANDBY" : isBetting ? "BETTING" : "RESULT";
 
   const safe = summary.houseSafeNumber;

@@ -104,6 +104,7 @@ export interface CommandCenterSnapshot {
     status: string;
     opensAt: string;
     closesAt: string;
+    bettingOpensAt: string;
     bettingClosesAt: string;
     resultAt: string;
     serverTime: string;

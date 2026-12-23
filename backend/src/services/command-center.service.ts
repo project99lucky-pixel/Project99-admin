@@ -65,6 +65,8 @@ export interface CommandCenterSnapshotDTO {
     status: string;
     opensAt: string;
     closesAt: string;
+    /** When the app starts this round's betting: the round before it has finished its result show */
+    bettingOpensAt: string;
     /** When players can no longer bet: before closesAt by the game's countdown window */
     bettingClosesAt: string;
     /** When the result is announced (and the next round's betting is already open) */
@@ -433,6 +435,10 @@ export function createCommandCenterService(
                 status: latestRound.status,
                 opensAt: latestRound.opensAt.toISOString(),
                 closesAt: latestRound.closesAt.toISOString(),
+                // rounds run back to back, as the app counts them
+                bettingOpensAt: new Date(
+                  latestRound.closesAt.getTime() - gameRow.roundDurationSeconds * 1000,
+                ).toISOString(),
                 bettingClosesAt: bettingClosesAt(gameRow, latestRound).toISOString(),
                 resultAt: resultAt(gameRow, latestRound).toISOString(),
                 serverTime: now.toISOString(),
