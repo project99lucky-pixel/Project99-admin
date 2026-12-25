@@ -22,6 +22,7 @@ import {
 } from "./command-center.service.js";
 import {
   bettingClosesAt,
+  bettingOpensAt,
   betReturn,
   resultAt,
   round2,
@@ -60,6 +61,8 @@ export interface ResultControlRoundDTO {
   opensAt: string;
   closesAt: string;
   serverTime: string;
+  /** betting starts on the phones: the round before has finished its result show */
+  bettingOpensAt: string;
   bettingClosesAt: string;
   /** when the result is announced to players */
   resultAt: string;
@@ -99,6 +102,8 @@ export interface ResultControlSnapshotDTO {
     payoutMultiplier: number;
   };
   numberExposure: NumberExposureDTO[];
+  /** the selected game's newest announced round: what was bet, paid out and won or lost */
+  lastResult: RoundResultHistoryDTO | null;
   history: RoundResultHistoryDTO[];
 }
 
@@ -139,6 +144,7 @@ export interface ResultControlRepository {
       gameName: string;
     }>
   >;
+  findLastFinalizedRound?(gameId: string): Promise<DrawRoundRecord | null>;
 }
 
 export const drizzleResultControlRepository: ResultControlRepository = {
@@ -381,6 +387,18 @@ export const drizzleResultControlRepository: ResultControlRepository = {
 
     return rows;
   },
+
+  async findLastFinalizedRound(gameId: string) {
+    const [round] = await db
+      .select()
+      .from(drawRounds)
+      .where(
+        and(eq(drawRounds.gameId, gameId), eq(drawRounds.status, "FINALIZED")),
+      )
+      .orderBy(desc(drawRounds.roundNumber))
+      .limit(1);
+    return round ?? null;
+  },
 };
 
 function normalizeStrategy(value: string): FallbackStrategy {
@@ -392,6 +410,24 @@ function normalizeStrategy(value: string): FallbackStrategy {
     return value;
   }
   return "random_profitable";
+}
+
+function toHistoryDTO(
+  round: DrawRoundRecord,
+  gameName: string,
+): RoundResultHistoryDTO {
+  return {
+    roundId: round.id,
+    roundCode: round.roundCode ?? `R-${round.roundNumber}`,
+    gameId: round.gameId,
+    gameName,
+    winningNumber: round.winningNumber ?? 0,
+    declarationMode: round.declarationMode ?? "Manual Override",
+    totalPoolInr: round.totalPoolInr ?? 0,
+    payoutInr: round.payoutInr ?? 0,
+    netHouseProfitInr: round.netHouseProfitInr ?? 0,
+    declaredAt: (round.declaredAt ?? round.closesAt).toISOString(),
+  };
 }
 
 function toGameDTO(game: GameRecord): ResultControlGameDTO {
@@ -535,18 +571,10 @@ export function createResultControlService(
             payoutMultiplier: 9,
           },
           numberExposure: [],
-          history: historyRows.map(({ round, gameName }) => ({
-            roundId: round.id,
-            roundCode: round.roundCode ?? `R-${round.roundNumber}`,
-            gameId: round.gameId,
-            gameName,
-            winningNumber: round.winningNumber ?? 0,
-            declarationMode: round.declarationMode ?? "Manual Override",
-            totalPoolInr: round.totalPoolInr ?? 0,
-            payoutInr: round.payoutInr ?? 0,
-            netHouseProfitInr: round.netHouseProfitInr ?? 0,
-            declaredAt: (round.declaredAt ?? round.closesAt).toISOString(),
-          })),
+          lastResult: null,
+          history: historyRows.map(({ round, gameName }) =>
+            toHistoryDTO(round, gameName),
+          ),
         },
       };
     }
@@ -588,6 +616,15 @@ export function createResultControlService(
     ]);
     const exposure = computeRoundExposure(gameRow, stakeRows, totals ?? null);
 
+    // the history is shared by all games: a game that has been paused for a while is no longer in it
+    const lastRound =
+      historyRows.find(({ round }) => round.gameId === selectedGame.id)
+        ?.round ?? (await repo.findLastFinalizedRound?.(selectedGame.id));
+    const lastResult =
+      lastRound && lastRound.winningNumber !== null
+        ? toHistoryDTO(lastRound, selectedGame.name)
+        : null;
+
     let roundDTO: ResultControlRoundDTO | null = null;
     if (latestRound) {
       const isFinalized = latestRound.status === "FINALIZED";
@@ -608,6 +645,7 @@ export function createResultControlService(
         opensAt: latestRound.opensAt.toISOString(),
         closesAt: latestRound.closesAt.toISOString(),
         serverTime: now.toISOString(),
+        bettingOpensAt: bettingOpensAt(gameRow, latestRound).toISOString(),
         bettingClosesAt: bettingEnds.toISOString(),
         resultAt: announcedAt.toISOString(),
         canPick:
@@ -638,20 +676,10 @@ export function createResultControlService(
           payoutMultiplier: selectedGame.payoutMultiplier,
         },
         numberExposure: exposure.numberExposure,
+        lastResult,
         history: historyRows
           .filter(({ round }) => round.winningNumber !== null)
-          .map(({ round, gameName }) => ({
-            roundId: round.id,
-            roundCode: round.roundCode ?? `R-${round.roundNumber}`,
-            gameId: round.gameId,
-            gameName,
-            winningNumber: round.winningNumber ?? 0,
-            declarationMode: round.declarationMode ?? "Manual Override",
-            totalPoolInr: round.totalPoolInr ?? 0,
-            payoutInr: round.payoutInr ?? 0,
-            netHouseProfitInr: round.netHouseProfitInr ?? 0,
-            declaredAt: (round.declaredAt ?? round.closesAt).toISOString(),
-          })),
+          .map(({ round, gameName }) => toHistoryDTO(round, gameName)),
       },
     };
   }

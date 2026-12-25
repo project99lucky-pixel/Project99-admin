@@ -8,6 +8,19 @@ type TimedGame = Pick<
 >;
 type TimedRound = Pick<DrawRoundRecord, "opensAt" | "closesAt">;
 
+/** Betting starts here on the phones: the round row itself opens earlier, during the show of the round before. */
+export function bettingOpensAt(
+  game: Pick<GameRecord, "roundDurationSeconds">,
+  round: TimedRound,
+): Date {
+  return new Date(
+    Math.max(
+      round.opensAt.getTime(),
+      round.closesAt.getTime() - game.roundDurationSeconds * 1000,
+    ),
+  );
+}
+
 /** Betting stops here; the result window runs from here to `closesAt`. */
 export function bettingClosesAt(game: TimedGame, round: TimedRound): Date {
   return new Date(

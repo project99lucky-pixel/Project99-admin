@@ -166,6 +166,7 @@ export interface ResultControlRound {
   opensAt: string;
   closesAt: string;
   serverTime: string;
+  bettingOpensAt?: string;
   bettingClosesAt: string;
   resultAt: string;
   canPick: boolean;
@@ -201,6 +202,7 @@ export interface ResultControlSnapshot {
     payoutMultiplier: number;
   };
   numberExposure: NumberExposureItem[];
+  lastResult?: RoundResultHistoryItem | null;
   history: RoundResultHistoryItem[];
 }
 

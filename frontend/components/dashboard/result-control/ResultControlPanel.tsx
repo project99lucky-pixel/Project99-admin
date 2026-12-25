@@ -23,6 +23,7 @@ import type {
   ResultControlSnapshot,
 } from "@/lib/types";
 import { cn, drawNumber, formatINR } from "@/lib/utils";
+import { LastRoundResult } from "./LastRoundResult";
 import { RecentRoundHistoryTable } from "./RecentRoundHistoryTable";
 
 export interface ResultControlInitialContext {
@@ -144,15 +145,19 @@ export function ResultControlPanel({
     ? null
     : round.status === "FINALIZED"
       ? ("FINALIZED" as const)
-      : secondsTo(round.bettingClosesAt) > 0
-        ? ("BETTING_OPEN" as const)
-        : ("FINAL_COUNTDOWN" as const);
+      : round.bettingOpensAt && secondsTo(round.bettingOpensAt) > 0
+        ? ("STARTING" as const) // the phones still show the result of the round before
+        : secondsTo(round.bettingClosesAt) > 0
+          ? ("BETTING_OPEN" as const)
+          : ("FINAL_COUNTDOWN" as const);
   const timer =
-    phase === "BETTING_OPEN" && round
+    phase === "STARTING" && round?.bettingOpensAt
+      ? { label: "Next game starts in", seconds: secondsTo(round.bettingOpensAt) }
+      : phase === "BETTING_OPEN" && round
       ? { label: "Betting closes in", seconds: secondsTo(round.bettingClosesAt) }
       : phase === "FINAL_COUNTDOWN" && round
         ? { label: "Result in", seconds: secondsTo(round.resultAt) }
-        : { label: "Next round in", seconds: round ? secondsTo(round.closesAt) : 0 };
+        : { label: "Next game starts in", seconds: round ? secondsTo(round.closesAt) : 0 };
   const canPick = Boolean(
     demoMode &&
       round &&
@@ -364,6 +369,12 @@ export function ResultControlPanel({
                   {round ? round.roundCode : "STANDBY"}
                 </h3>
 
+                {phase === "STARTING" && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-sky-500/50 bg-sky-500/15 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse" />
+                    NEXT GAME
+                  </span>
+                )}
                 {phase === "BETTING_OPEN" && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-emerald-500/50 bg-emerald-500/15 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -407,13 +418,22 @@ export function ResultControlPanel({
                     ? "text-amber-600 dark:text-accent"
                     : phase === "FINALIZED"
                       ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-on-surface",
+                      : phase === "STARTING"
+                        ? "text-sky-700 dark:text-sky-300"
+                        : "text-on-surface",
                 )}
               >
                 {formatTimerClock(timer.seconds)}
               </span>
             </div>
           </div>
+
+          {snapshot?.lastResult && (
+            <LastRoundResult
+              result={snapshot.lastResult}
+              justEnded={phase === "STARTING" || phase === "FINALIZED"}
+            />
+          )}
 
           {phase !== "FINALIZED" && round && demoMode && (
             <div
@@ -454,19 +474,6 @@ export function ResultControlPanel({
                   Clear pick
                 </button>
               )}
-            </div>
-          )}
-
-          {phase === "FINALIZED" && round && (
-            <div className="rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-3 text-emerald-800 dark:text-emerald-300 font-body text-body-md">
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                <span>
-                  Round #{round.roundCode}: winning number{" "}
-                  <strong className="font-mono">#{num(round.winningNumber)}</strong>{" "}
-                  ({round.declarationMode ?? "Declared"}).
-                </span>
-              </div>
             </div>
           )}
 

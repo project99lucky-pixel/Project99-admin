@@ -368,6 +368,37 @@ test("Result Control API enforces super admin role, fallback strategy, and the d
     assert.equal(data.round?.canPick, true);
     assert.equal(data.summary.totalPoolInr, 120000);
     assert.equal(data.numberExposure[4]?.totalStakeInr, 68000);
+    assert.equal(data.lastResult?.roundId, prevDiceRoundId);
+    assert.equal(data.lastResult?.netHouseProfitInr, 86100);
+  });
+
+  await t.test("A round that waits for the show before it says when its betting starts", async () => {
+    const at = new Date("2026-12-25T10:00:00Z");
+    const waiting = {
+      ...roundList.find((r) => r.id === liveDiceRoundId)!,
+      opensAt: new Date(at.getTime() - 5_000),
+      closesAt: new Date(at.getTime() + 915_000),
+    };
+    const service = createResultControlService(
+      {
+        ...resultControlRepo,
+        async findLatestRoundForGame() {
+          return waiting;
+        },
+        async listRecentFinalizedRounds() {
+          return []; // other games filled the shared history
+        },
+        async findLastFinalizedRound(gameId) {
+          return roundList.find((r) => r.gameId === gameId && r.status === "FINALIZED") ?? null;
+        },
+      },
+      true,
+    );
+    const state = await service.getState("lucky-dice", at);
+    assert.ok(state.ok);
+    assert.equal(state.data.round?.bettingOpensAt, new Date(at.getTime() + 15_000).toISOString());
+    assert.equal(state.data.round?.canPick, true);
+    assert.equal(state.data.lastResult?.roundId, prevDiceRoundId);
   });
 
   await t.test("A pick can be set, changed and cleared, and rejects numbers outside the game", async () => {
@@ -400,6 +431,8 @@ test("Result Control API enforces super admin role, fallback strategy, and the d
     assert.equal(data.round?.declarationMode, "Manual Override");
     assert.equal(data.history[0]?.payoutInr, 108000);
     assert.equal(data.history[0]?.netHouseProfitInr, 12000);
+    assert.equal(data.lastResult?.roundId, liveDiceRoundId);
+    assert.equal(data.lastResult?.netHouseProfitInr, 12000);
   });
 
   await t.test("Outside demo mode picks are refused, and a stored pick is ignored by the random draw", async () => {
