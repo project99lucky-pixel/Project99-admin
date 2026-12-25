@@ -11,7 +11,7 @@ import {
   Target,
 } from "lucide-react";
 import type { GameEngineItem } from "@/lib/types";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, formatINR, drawNumber } from "@/lib/utils";
 
 interface GameEngineCardProps {
   game: GameEngineItem;
@@ -113,7 +113,8 @@ export function GameEngineCard({
             Number Range
           </span>
           <span className="font-mono text-label-lg font-bold text-on-surface tabular-nums">
-            {game.minNumber} &ndash; {game.maxNumber}
+            {drawNumber(game.id, game.minNumber)} &ndash;{" "}
+            {drawNumber(game.id, game.maxNumber)}
           </span>
         </div>
 

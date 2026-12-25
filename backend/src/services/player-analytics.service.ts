@@ -1,3 +1,4 @@
+import { drawNumber } from "../utils/game-rules.js";
 import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
@@ -281,11 +282,12 @@ function classifyBetOutcome(
 }
 
 function formatPickLabel(
+  gameId: string,
   numberValue: number | null,
   area: string | null,
 ): string {
   if (numberValue !== null && numberValue !== undefined) {
-    return `#${numberValue}`;
+    return `#${drawNumber(gameId, numberValue)}`;
   }
   return area ?? "--";
 }
@@ -661,7 +663,7 @@ export function createPlayerAnalyticsService(
           continue;
         }
 
-        const pickLabel = formatPickLabel(row.bet.numberValue, row.bet.area);
+        const pickLabel = formatPickLabel(row.round.gameId, row.bet.numberValue, row.bet.area);
         if (needle) {
           const hay =
             `${row.player.name} ${row.player.playerCode} ${adm.name} ${row.gameName} ${row.round.roundCode ?? ""} ${pickLabel}`.toLowerCase();

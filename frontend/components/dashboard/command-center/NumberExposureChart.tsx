@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import type { NumberExposureItem } from "@/lib/types";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, drawNumber, formatINR } from "@/lib/utils";
 
 interface NumberExposureChartProps {
+  gameId: string;
   gameName: string;
   minNumber: number;
   maxNumber: number;
@@ -22,6 +23,7 @@ function formatCompactInr(value: number): string {
 }
 
 export function NumberExposureChart({
+  gameId,
   gameName,
   minNumber,
   maxNumber,
@@ -46,6 +48,7 @@ export function NumberExposureChart({
     null;
 
   const isWide = items.length > 14;
+  const isHuge = items.length > 50; // 00–99: scrolls sideways
 
   return (
     <div className="rounded-2xl glass-panel border border-outline-variant/80 p-5 sm:p-6 flex flex-col gap-4">
@@ -61,7 +64,7 @@ export function NumberExposureChart({
         </div>
 
         <span className="px-2.5 py-1 rounded-lg bg-surface-container-lowest/85 clay-input border border-outline-variant/70 font-mono text-[11px] text-on-surface-variant shrink-0">
-          Range {minNumber}–{maxNumber}
+          Range {drawNumber(gameId, minNumber)}–{drawNumber(gameId, maxNumber)}
         </span>
       </div>
 
@@ -84,11 +87,11 @@ export function NumberExposureChart({
           ))}
         </div>
 
-        <div className="relative flex-1 min-w-0 overflow-x-auto scrollbar-none">
+        <div className={`relative flex-1 min-w-0 overflow-x-auto${isHuge ? "" : " scrollbar-none"}`}>
           <div
             className={cn(
               "relative h-56 flex items-end justify-between gap-1.5 sm:gap-2.5 pb-6",
-              isWide ? "min-w-[780px]" : "w-full",
+              isHuge ? "min-w-[2900px]" : isWide ? "min-w-[780px]" : "w-full",
             )}
           >
 
@@ -123,7 +126,7 @@ export function NumberExposureChart({
                   onMouseEnter={() => setHoveredNum(item.numberValue)}
                   onFocus={() => setHoveredNum(item.numberValue)}
                   onMouseLeave={() => setHoveredNum(null)}
-                  aria-label={`Number ${item.numberValue}: Stake ${formatINR(item.totalStakeInr)}, Payout ${formatINR(item.potentialPayoutInr)}`}
+                  aria-label={`Number ${drawNumber(gameId, item.numberValue)}: Stake ${formatINR(item.totalStakeInr)}, Payout ${formatINR(item.potentialPayoutInr)}`}
                   className={cn(
                     "relative z-10 flex-1 h-full flex flex-col justify-end items-center rounded-lg px-0.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     isHovered && "bg-surface-container/45",
@@ -161,7 +164,7 @@ export function NumberExposureChart({
                           : "text-on-surface-variant",
                     )}
                   >
-                    #{item.numberValue}
+                    #{drawNumber(gameId, item.numberValue)}
                   </span>
                 </button>
               );
@@ -174,7 +177,7 @@ export function NumberExposureChart({
         <div className="rounded-xl bg-surface-container-lowest/75 clay-input border border-outline-variant/60 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
           <span className="text-on-surface">
             Selected:{" "}
-            <strong className="text-accent">#{activeItem.numberValue}</strong> (
+            <strong className="text-accent">#{drawNumber(gameId, activeItem.numberValue)}</strong> (
             {activeItem.betCount} bets)
           </span>
           <div className="flex flex-wrap items-center gap-3.5">

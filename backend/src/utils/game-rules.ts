@@ -59,6 +59,10 @@ export function hasAreas(
   return game.minNumber === 0 && game.maxNumber === 36;
 }
 
+/** How a game's number is written: Lucky Slider always with two digits (07). */
+export const drawNumber = (gameId: string, n: number) =>
+  gameId === "lucky-slider" ? String(n).padStart(2, "0") : String(n);
+
 /* ---------------- money ---------------- */
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;

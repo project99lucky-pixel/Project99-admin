@@ -6,9 +6,10 @@ import type {
   ProfitableSuggestion,
   RiskLevel,
 } from "@/lib/types";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, drawNumber, formatINR } from "@/lib/utils";
 
 interface RiskHeatmapAndSuggestionsProps {
+  gameId: string;
   canOpenResultControl: boolean;
   suggestions: ProfitableSuggestion[];
   numberExposure: NumberExposureItem[];
@@ -37,11 +38,13 @@ const HEATMAP_STYLES: Record<
 };
 
 export function RiskHeatmapAndSuggestions({
+  gameId,
   canOpenResultControl,
   suggestions,
   numberExposure,
   onSelectNumberForResultControl,
 }: RiskHeatmapAndSuggestionsProps) {
+  const isHuge = numberExposure.length > 50; // 00–99: ten to a row
   return (
     <section className="rounded-2xl glass-panel border border-outline-variant/80 p-5 sm:p-6 flex flex-col gap-5">
 
@@ -75,7 +78,7 @@ export function RiskHeatmapAndSuggestions({
               >
                 <span className="text-on-surface-variant">#{idx + 1} Pick:</span>
                 <span className="w-5 h-5 rounded bg-primary-container border border-primary/50 text-primary font-bold inline-flex items-center justify-center">
-                  {item.numberValue}
+                  {drawNumber(gameId, item.numberValue)}
                 </span>
                 <span className="text-primary font-semibold">
                   +{formatINR(item.houseNetInr)}
@@ -86,7 +89,14 @@ export function RiskHeatmapAndSuggestions({
         )}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+      <div
+        className={cn(
+          "grid",
+          isHuge
+            ? "grid-cols-5 lg:grid-cols-10 gap-1.5"
+            : "grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3",
+        )}
+      >
         {numberExposure.map((item) => {
           const style = HEATMAP_STYLES[item.riskLevel];
           return (
@@ -95,15 +105,16 @@ export function RiskHeatmapAndSuggestions({
               type="button"
               disabled={!canOpenResultControl}
               onClick={() => onSelectNumberForResultControl(item.numberValue)}
-              title={`Outgoing if #${item.numberValue} wins: ${formatINR(item.potentialPayoutInr)}`}
+              title={`Outgoing if #${drawNumber(gameId, item.numberValue)} wins: ${formatINR(item.potentialPayoutInr)}`}
               className={cn(
-                "group text-left rounded-xl p-3.5 border transition-all flex flex-col justify-between gap-2.5 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                "group min-w-0 text-left rounded-xl border transition-all flex flex-col justify-between cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                isHuge ? "p-2 gap-1" : "p-3.5 gap-2.5",
                 style.card,
               )}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-title-lg font-bold text-on-surface">
-                  {item.numberValue}
+                  {drawNumber(gameId, item.numberValue)}
                 </span>
                 <span
                   aria-hidden="true"
@@ -114,7 +125,8 @@ export function RiskHeatmapAndSuggestions({
               <div className="flex flex-col gap-0.5">
                 <span
                   className={cn(
-                    "font-mono text-label-md font-semibold tabular-nums",
+                    "font-mono font-semibold tabular-nums truncate",
+                    isHuge ? "text-[11px]" : "text-label-md",
                     style.netText,
                   )}
                 >

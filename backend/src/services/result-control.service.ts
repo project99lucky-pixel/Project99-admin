@@ -86,7 +86,7 @@ export interface RoundResultHistoryDTO {
 }
 
 export interface ResultControlSnapshotDTO {
-  /** play credits only: picking is allowed, and the app tells players the admin picks */
+  /** play credits only: picking is allowed */
   demoMode: boolean;
   games: ResultControlGameDTO[];
   selectedGame: ResultControlGameDTO | null;

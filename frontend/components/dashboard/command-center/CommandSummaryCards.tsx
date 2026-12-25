@@ -3,7 +3,7 @@
 import { Flame, Link2, ShieldCheck } from "lucide-react";
 import { useServerNow } from "@/lib/live";
 import type { CommandCenterSnapshot, PlatformStatus } from "@/lib/types";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, drawNumber, formatINR } from "@/lib/utils";
 
 interface CommandSummaryCardsProps {
   snapshot: CommandCenterSnapshot;
@@ -34,7 +34,7 @@ export function CommandSummaryCards({
   const nowMs = useServerNow();
 
   // one countdown for the whole round: its betting time plus its result time (1 + 1 min for Lucky Dice, 1 + 2 min for
-  // Lucky 36), ending as the next round starts. The badge says which part it is in, the same parts the player app shows.
+  // Lucky 36, 1 min + 40 s for Lucky Slider), ending as the next round starts. The badge says which part it is in, the same parts the player app shows.
   // The server moves on to the next round once the result is out, while the app is still showing it: until that
   // round starts, the count is the end of the round before
   const secondsUntil = (iso: string) =>
@@ -142,7 +142,7 @@ export function CommandSummaryCards({
             <>
               Best pick:{" "}
               <span className="text-primary font-semibold">
-                #{safe.numberValue} (+{formatINR(safe.houseNetInr)})
+                #{drawNumber(snapshot.selectedGame?.id, safe.numberValue)} (+{formatINR(safe.houseNetInr)})
               </span>
             </>
           ) : (
@@ -174,7 +174,7 @@ export function CommandSummaryCards({
             <>
               Highest risk:{" "}
               <span className="text-red-600 dark:text-red-400 font-semibold">
-                #{peak.numberValue} (
+                #{drawNumber(snapshot.selectedGame?.id, peak.numberValue)} (
                 {peak.houseNetInr >= 0
                   ? `+${formatINR(peak.houseNetInr)}`
                   : formatINR(peak.houseNetInr)}

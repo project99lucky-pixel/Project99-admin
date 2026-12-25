@@ -19,7 +19,7 @@ import type {
   BetOutcomeFilter,
   PlayerAnalyticsSnapshot,
 } from "@/lib/types";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, drawNumber, formatINR } from "@/lib/utils";
 
 interface PlayerAnalyticsPanelProps {
   admin: AdminProfile;
@@ -864,7 +864,7 @@ export function PlayerAnalyticsPanel({ admin }: PlayerAnalyticsPanelProps) {
                         {bet.gameName} &bull; {bet.roundCode ?? `#${bet.roundNumber}`}{" "}
                         &bull; {bet.pickLabel}
                         {bet.winningNumber !== null
-                          ? ` (Win #${bet.winningNumber})`
+                          ? ` (Win #${drawNumber(bet.gameId, bet.winningNumber)})`
                           : ""}
                       </p>
                     </div>
@@ -942,7 +942,7 @@ export function PlayerAnalyticsPanel({ admin }: PlayerAnalyticsPanelProps) {
                         <span>{bet.pickLabel}</span>
                         {bet.winningNumber !== null && (
                           <span className="block text-label-sm text-on-surface-variant">
-                            Win: #{bet.winningNumber}
+                            Win: #{drawNumber(bet.gameId, bet.winningNumber)}
                           </span>
                         )}
                       </td>

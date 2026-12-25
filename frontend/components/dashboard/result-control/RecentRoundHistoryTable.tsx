@@ -1,7 +1,7 @@
 "use client";
 
 import type { RoundResultHistoryItem } from "@/lib/types";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, drawNumber, formatINR } from "@/lib/utils";
 
 interface RecentRoundHistoryTableProps {
   history: RoundResultHistoryItem[];
@@ -61,7 +61,7 @@ export function RecentRoundHistoryTable({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-accent-container/80 border border-gold-border/60 font-mono text-label-md font-bold text-amber-800 dark:text-accent tabular-nums shrink-0">
-                        #{item.winningNumber}
+                        #{drawNumber(item.gameId, item.winningNumber)}
                       </span>
                       <span className="font-semibold text-on-surface truncate">
                         {item.gameName}
@@ -174,7 +174,7 @@ export function RecentRoundHistoryTable({
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-accent-container/80 border border-gold-border/60 font-mono text-label-md font-bold text-amber-800 dark:text-accent tabular-nums">
-                          #{item.winningNumber}
+                          #{drawNumber(item.gameId, item.winningNumber)}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">

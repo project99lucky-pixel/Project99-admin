@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { noteServerTime, useLiveRefresh, useServerNow } from "@/lib/live";
-import { Dices, ShieldCheck, Target } from "lucide-react";
+import { Dices, ShieldCheck, Sparkles, Target } from "lucide-react";
 import {
   getResultsWinnersSnapshot,
   getRoundWinnersDetail,
@@ -13,7 +13,7 @@ import type {
   ResultsWinnersSnapshot,
   RoundWinnersDetail,
 } from "@/lib/types";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, drawNumber, formatINR } from "@/lib/utils";
 import { RoundWinnersModal } from "./RoundWinnersModal";
 
 interface ResultsWinnersPanelProps {
@@ -63,7 +63,7 @@ function getCardStatusBadge(
 ): { label: string; className: string } {
   if (card.phase === "FINALIZED") {
     return {
-      label: `FINALIZED • #${card.winningNumber ?? "-"}`,
+      label: `FINALIZED • #${drawNumber(card.gameId, card.winningNumber)}`,
       className: "text-emerald-700 dark:text-emerald-400",
     };
   }
@@ -152,7 +152,7 @@ export function ResultsWinnersPanel({
     return (
       <div className="flex flex-col gap-4">
         <div className="h-14 rounded-2xl glass-panel border border-outline-variant/60 animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:max-w-3xl gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           <div className="h-24 rounded-2xl glass-panel border border-outline-variant/60 animate-pulse" />
           <div className="h-24 rounded-2xl glass-panel border border-outline-variant/60 animate-pulse" />
         </div>
@@ -205,7 +205,7 @@ export function ResultsWinnersPanel({
 
       <section
         aria-label="Live game status cards"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:max-w-3xl gap-4"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
       >
         {gameCards.map((card) => {
           const remaining = getCardRemainingSeconds(
@@ -215,7 +215,7 @@ export function ResultsWinnersPanel({
           const statusBadge = getCardStatusBadge(card, remaining);
           const isDice =
             card.slug.includes("dice") || card.gameId.includes("dice");
-          const IconComponent = isDice ? Dices : Target;
+          const IconComponent = isDice ? Dices : card.gameId === "lucky-slider" ? Sparkles : Target;
           const isFiltered = selectedGameFilter === card.gameId;
 
           return (
@@ -333,7 +333,7 @@ export function ResultsWinnersPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-accent-container/80 border border-gold-border/60 font-mono text-label-md font-bold text-amber-800 dark:text-accent tabular-nums shrink-0">
-                        #{item.winningNumber}
+                        #{drawNumber(item.gameId, item.winningNumber)}
                       </span>
                       <span className="font-semibold text-on-surface truncate">
                         {item.gameName}
@@ -418,7 +418,7 @@ export function ResultsWinnersPanel({
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap">
                         <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-accent-container/80 border border-gold-border/60 font-mono text-label-md font-bold text-amber-800 dark:text-accent tabular-nums">
-                          #{item.winningNumber}
+                          #{drawNumber(item.gameId, item.winningNumber)}
                         </span>
                       </td>
                       <td className="py-4 px-4 font-mono text-on-surface-variant whitespace-nowrap tabular-nums">

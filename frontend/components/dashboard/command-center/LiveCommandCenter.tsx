@@ -205,6 +205,7 @@ export function LiveCommandCenter({
             <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
               <div className="xl:col-span-7 flex flex-col">
                 <NumberExposureChart
+                  gameId={snapshot.selectedGame.id}
                   gameName={snapshot.selectedGame.name}
                   minNumber={snapshot.selectedGame.minNumber}
                   maxNumber={snapshot.selectedGame.maxNumber}
@@ -223,6 +224,7 @@ export function LiveCommandCenter({
             </section>
 
             <RiskHeatmapAndSuggestions
+              gameId={snapshot.selectedGame.id}
               canOpenResultControl={isSuper}
               suggestions={snapshot.suggestions}
               numberExposure={snapshot.numberExposure}

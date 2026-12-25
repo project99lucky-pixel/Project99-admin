@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import {
@@ -66,6 +66,16 @@ export interface PlayerBetDTO {
   /** null while the round is still running */
   payoutInr: number | null;
   winningNumber: number | null;
+}
+
+/** A month's settled bets, by the Indian calendar. Profit or loss = returnedInr - stakedInr. */
+export interface PlayerMonthDTO {
+  /** "2026-12" */
+  month: string;
+  bets: number;
+  won: number;
+  stakedInr: number;
+  returnedInr: number;
 }
 
 export interface CreditRequestDTO {
@@ -228,6 +238,27 @@ export function createPlayerAppService(
         },
         { isolationLevel: "repeatable read" },
       );
+    },
+
+    /** Every settled bet the player ever made, added up by the month it was placed in, newest first. */
+    async listMonths(playerId: string): Promise<PlayerMonthDTO[]> {
+      const month = sql<string>`to_char(${playerBets.placedAt} at time zone 'Asia/Kolkata', 'YYYY-MM')`;
+      return db
+        .select({
+          month: month.as("month"),
+          bets: sql<number>`count(*)`.mapWith(Number),
+          won: sql<number>`count(*) filter (where ${playerBets.payoutInr} > 0)`.mapWith(
+            Number,
+          ),
+          stakedInr: sql<number>`sum(${playerBets.amountInr})`.mapWith(Number),
+          returnedInr: sql<number>`sum(${playerBets.payoutInr})`.mapWith(Number),
+        })
+        .from(playerBets)
+        .where(
+          and(eq(playerBets.playerId, playerId), isNotNull(playerBets.payoutInr)),
+        )
+        .groupBy(sql`1`)
+        .orderBy(sql`1 desc`);
     },
 
     /** Takes the stake off the wallet and adds it to the round, all or nothing. Safe to retry with the same bet id. */

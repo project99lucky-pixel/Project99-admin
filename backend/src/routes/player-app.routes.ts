@@ -97,6 +97,12 @@ export function createPlayerAppRouter(
     res.json({ success: true, message: "Account loaded.", data });
   });
 
+  // GET /api/player/months: what was bet and paid back, month by month, over every settled bet
+  router.get("/months", async (_req, res) => {
+    const months = await service.listMonths(res.locals["playerId"] as string);
+    res.json({ success: true, message: "Months loaded.", data: { months } });
+  });
+
   router.post("/bets", async (req, res) => {
     const parsed = placeBetSchema.safeParse(req.body);
     if (!parsed.success) {

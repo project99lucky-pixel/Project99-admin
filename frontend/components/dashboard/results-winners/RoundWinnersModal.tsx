@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Award, CheckCircle2, X } from "lucide-react";
 import type { RoundWinnersDetail } from "@/lib/types";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, drawNumber, formatINR } from "@/lib/utils";
 
 interface RoundWinnersModalProps {
   open: boolean;
@@ -56,7 +56,7 @@ export function RoundWinnersModal({
               </h3>
               <p className="font-body text-label-md text-on-surface-variant">
                 {detail
-                  ? `Winning #${detail.round.winningNumber} • ${detail.round.payoutMultiplier}x Payout • ${detail.round.declarationMode}`
+                  ? `Winning #${drawNumber(detail.round.gameId, detail.round.winningNumber)} • ${detail.round.payoutMultiplier}x Payout • ${detail.round.declarationMode}`
                   : "Loading winning tickets..."}
               </p>
             </div>
@@ -87,7 +87,7 @@ export function RoundWinnersModal({
                     Winning #
                   </span>
                   <div className="font-mono text-title-md font-bold text-amber-700 dark:text-accent mt-0.5">
-                    #{detail.round.winningNumber}
+                    #{drawNumber(detail.round.gameId, detail.round.winningNumber)}
                   </div>
                 </div>
                 <div className="rounded-xl border border-outline-variant/70 bg-surface-container/60 p-3">
@@ -186,7 +186,7 @@ export function RoundWinnersModal({
                   <p>
                     Winning slot{" "}
                     <strong className="font-mono text-on-surface">
-                      #{detail.round.winningNumber}
+                      #{drawNumber(detail.round.gameId, detail.round.winningNumber)}
                     </strong>{" "}
                     recorded{" "}
                     <strong className="font-mono text-on-surface">

@@ -22,7 +22,7 @@ import type {
   NumberExposureItem,
   ResultControlSnapshot,
 } from "@/lib/types";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, drawNumber, formatINR } from "@/lib/utils";
 import { RecentRoundHistoryTable } from "./RecentRoundHistoryTable";
 
 export interface ResultControlInitialContext {
@@ -222,7 +222,7 @@ export function ResultControlPanel({
         text:
           winningNumber === null
             ? `Pick cleared for #${round.roundCode}. Auto-Fallback will choose.`
-            : `Number ${winningNumber} will win #${round.roundCode}. Players see it when the result is announced.`,
+            : `Number ${drawNumber(activeGame.id, winningNumber)} will win #${round.roundCode}. Players see it when the result is announced.`,
       });
     } else {
       setFeedback({
@@ -270,6 +270,8 @@ export function ResultControlPanel({
   const summary = snapshot?.summary;
   const exposures = snapshot?.numberExposure ?? [];
   const isDiceGrid = exposures.length <= 10;
+  const isHuge = exposures.length > 50; // 00–99: ten to a row, the details of the one clicked are on the right
+  const num = (n: number | null | undefined) => drawNumber(activeGame?.id, n);
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
@@ -281,7 +283,7 @@ export function ResultControlPanel({
           </h2>
           <p className="font-body text-body-md text-on-surface-variant">
             {demoMode
-              ? "Demo mode: see live bets and pick the winning number. The app tells players that the admin picks."
+              ? "Demo mode: see live bets and pick the winning number."
               : "Live bets per number. Every result is a random draw."}
           </p>
         </div>
@@ -376,7 +378,7 @@ export function ResultControlPanel({
                 )}
                 {phase === "FINALIZED" && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-emerald-500/50 bg-emerald-500/15 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                    RESULT · #{round?.winningNumber}
+                    RESULT · #{num(round?.winningNumber)}
                   </span>
                 )}
               </div>
@@ -427,7 +429,7 @@ export function ResultControlPanel({
                 {round.plannedNumber !== null ? (
                   <span>
                     Number{" "}
-                    <strong className="font-mono">{round.plannedNumber}</strong>{" "}
+                    <strong className="font-mono">{num(round.plannedNumber)}</strong>{" "}
                     is set to win. You can change it until the result is
                     announced.
                   </span>
@@ -461,7 +463,7 @@ export function ResultControlPanel({
                 <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
                 <span>
                   Round #{round.roundCode}: winning number{" "}
-                  <strong className="font-mono">#{round.winningNumber}</strong>{" "}
+                  <strong className="font-mono">#{num(round.winningNumber)}</strong>{" "}
                   ({round.declarationMode ?? "Declared"}).
                 </span>
               </div>
@@ -475,8 +477,11 @@ export function ResultControlPanel({
           ) : (
             <div
               className={cn(
-                "grid gap-2.5",
-                isDiceGrid
+                "grid",
+                isHuge ? "gap-1.5" : "gap-2.5",
+                isHuge
+                  ? "grid-cols-5 sm:grid-cols-10"
+                  : isDiceGrid
                   ? "grid-cols-2 sm:grid-cols-5"
                   : "grid-cols-2 sm:grid-cols-4 md:grid-cols-6",
               )}
@@ -498,7 +503,8 @@ export function ResultControlPanel({
                     aria-pressed={isSelected}
                     onClick={() => setSelectedNumber(item.numberValue)}
                     className={cn(
-                      "group rounded-xl p-3 text-left transition-all border flex flex-col gap-1.5 cursor-pointer",
+                      "group min-w-0 text-left transition-all border flex flex-col cursor-pointer",
+                      isHuge ? "rounded-lg p-1.5 gap-0.5" : "rounded-xl p-3 gap-1.5",
                       isSelected
                         ? "border-accent bg-accent-container/45 ring-2 ring-accent/55"
                         : isWinner || isPlanned
@@ -510,9 +516,9 @@ export function ResultControlPanel({
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-mono text-title-md font-bold text-on-surface tabular-nums">
-                        {item.numberValue}
+                        {num(item.numberValue)}
                       </span>
-                      {isWinner || isPlanned ? (
+                      {isHuge ? null : isWinner || isPlanned ? (
                         <span className="px-1.5 rounded-full bg-emerald-600 text-white font-mono text-[10px] font-bold uppercase">
                           {isWinner ? "Won" : "Picked"}
                         </span>
@@ -525,22 +531,25 @@ export function ResultControlPanel({
 
                     <div
                       className={cn(
-                        "font-mono text-title-md font-bold tabular-nums truncate",
+                        "font-mono font-bold tabular-nums truncate",
+                        isHuge ? "text-[11px]" : "text-title-md",
                         item.totalStakeInr > 0
                           ? "text-on-surface"
                           : "text-on-surface-variant opacity-60",
                       )}
-                      title={`Bet on ${item.numberValue}`}
+                      title={`Bet on ${num(item.numberValue)}`}
                     >
                       {formatINR(item.totalStakeInr)}
                     </div>
 
-                    <div
-                      className="text-[11px] font-mono text-on-surface-variant tabular-nums truncate"
-                      title={`Paid out to players if ${item.numberValue} wins`}
-                    >
-                      Pays {formatINR(item.potentialPayoutInr)}
-                    </div>
+                    {!isHuge && (
+                      <div
+                        className="text-[11px] font-mono text-on-surface-variant tabular-nums truncate"
+                        title={`Paid out to players if ${num(item.numberValue)} wins`}
+                      >
+                        Pays {formatINR(item.potentialPayoutInr)}
+                      </div>
+                    )}
                   </button>
                 );
               })}
@@ -566,7 +575,7 @@ export function ResultControlPanel({
               </div>
               {selectedExposure && (
                 <span className="px-2.5 py-0.5 rounded-full bg-accent-container/80 border border-gold-border/60 font-mono text-label-sm font-bold text-amber-900 dark:text-accent">
-                  #{selectedExposure.numberValue} Selected
+                  #{num(selectedExposure.numberValue)} Selected
                 </span>
               )}
             </div>
@@ -584,7 +593,7 @@ export function ResultControlPanel({
                       Selected Number
                     </span>
                     <span className="font-mono font-bold text-on-surface">
-                      #{selectedExposure.numberValue} (
+                      #{num(selectedExposure.numberValue)} (
                       {selectedExposure.betCount} bets)
                     </span>
                   </div>
@@ -634,7 +643,7 @@ export function ResultControlPanel({
                       aria-hidden="true"
                     />
                     <span>
-                      If {selectedExposure.numberValue} wins, players are paid more
+                      If {num(selectedExposure.numberValue)} wins, players are paid more
                       than the total bet this round.
                     </span>
                   </div>
@@ -665,8 +674,8 @@ export function ResultControlPanel({
                         : phase === "FINALIZED"
                           ? "Wait for the next round"
                           : round?.plannedNumber === selectedExposure.numberValue
-                            ? `${selectedExposure.numberValue} is set to win`
-                            : `Make ${selectedExposure.numberValue} the winner`}
+                            ? `${num(selectedExposure.numberValue)} is set to win`
+                            : `Make ${num(selectedExposure.numberValue)} the winner`}
                     </span>
                   </button>
                 )}
