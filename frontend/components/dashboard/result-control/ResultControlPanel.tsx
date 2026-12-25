@@ -455,12 +455,9 @@ export function ResultControlPanel({
                   </span>
                 ) : (
                   <span>
-                    No number picked yet. Pick one any time before the result,
-                    in{" "}
-                    <strong className="font-mono">
-                      {formatTimerClock(secondsTo(round.resultAt))}
-                    </strong>
-                    .
+                    {phase === "FINAL_COUNTDOWN"
+                      ? "Betting is closed. You can still pick a number until the result, or Auto-Fallback picks one."
+                      : "No number picked yet. Pick one below, or Auto-Fallback picks one."}
                   </span>
                 )}
               </div>
