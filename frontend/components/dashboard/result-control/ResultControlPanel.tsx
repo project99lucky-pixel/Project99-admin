@@ -14,15 +14,14 @@ import {
 import {
   getResultControlSnapshot,
   pickWinningNumber,
-  updateFallbackStrategy,
 } from "@/lib/result-control";
 import type {
   AdminProfile,
-  FallbackStrategy,
   NumberExposureItem,
   ResultControlSnapshot,
 } from "@/lib/types";
 import { cn, drawNumber, formatINR } from "@/lib/utils";
+import { GameTrendCharts } from "./GameTrendCharts";
 import { LastRoundResult } from "./LastRoundResult";
 import { RecentRoundHistoryTable } from "./RecentRoundHistoryTable";
 
@@ -55,9 +54,7 @@ export function ResultControlPanel({
   );
   const [snapshot, setSnapshot] = useState<ResultControlSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busyAction, setBusyAction] = useState<
-    "strategy" | "pick" | null
-  >(null);
+  const [busyAction, setBusyAction] = useState<"pick" | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     kind: "success" | "error";
@@ -195,26 +192,6 @@ export function ResultControlPanel({
     setFeedback(null);
   }
 
-  async function handleStrategyChange(nextStrategy: FallbackStrategy) {
-    if (!activeGame) return;
-    setBusyAction("strategy");
-    setFeedback(null);
-    const res = await updateFallbackStrategy(activeGame.id, nextStrategy);
-    if (res.success && res.data) {
-      applySnapshot(res.data);
-      setFeedback({
-        kind: "success",
-        text: "Auto-Fallback Engine strategy saved.",
-      });
-    } else {
-      setFeedback({
-        kind: "error",
-        text: res.message ?? "Failed to update strategy.",
-      });
-    }
-    setBusyAction(null);
-  }
-
   async function handlePick(winningNumber: number | null) {
     if (!activeGame || !round) return;
     setBusyAction("pick");
@@ -226,7 +203,7 @@ export function ResultControlPanel({
         kind: "success",
         text:
           winningNumber === null
-            ? `Pick cleared for #${round.roundCode}. Auto-Fallback will choose.`
+            ? `Pick cleared for #${round.roundCode}. The highest house profit will win.`
             : `Number ${drawNumber(activeGame.id, winningNumber)} will win #${round.roundCode}. Players see it when the result is announced.`,
       });
     } else {
@@ -250,8 +227,7 @@ export function ResultControlPanel({
             Super Admin Access Required
           </h2>
           <p className="font-body text-body-md text-on-surface-variant mt-1">
-            Result Control and Auto-Fallback overrides are restricted to Super
-            Admin accounts.
+            Result Control is restricted to Super Admin accounts.
           </p>
         </div>
       </section>
@@ -456,8 +432,8 @@ export function ResultControlPanel({
                 ) : (
                   <span>
                     {phase === "FINAL_COUNTDOWN"
-                      ? "Betting is closed. You can still pick a number until the result, or Auto-Fallback picks one."
-                      : "No number picked yet. Pick one below, or Auto-Fallback picks one."}
+                      ? "Betting is closed. You can still pick a number until the result. Without a pick, the highest house profit wins."
+                      : "No number picked yet. Pick one below. Without a pick, the highest house profit wins."}
                   </span>
                 )}
               </div>
@@ -689,7 +665,7 @@ export function ResultControlPanel({
 
           {demoMode && (
           <section
-            aria-label="Auto-Fallback Engine"
+            aria-label="Automatic pick"
             className="rounded-2xl glass-panel border border-outline-variant/80 p-5 flex flex-col gap-4"
           >
             <div className="flex items-center justify-between gap-2">
@@ -699,47 +675,19 @@ export function ResultControlPanel({
                   aria-hidden="true"
                 />
                 <h3 className="font-title text-title-md text-on-surface">
-                  Auto-Fallback Engine
+                  Highest House Profit
                 </h3>
               </div>
               <span className="px-2 py-0.5 rounded-full border border-emerald-500/45 bg-emerald-500/15 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                ACTIVE
+                ALWAYS ON
               </span>
             </div>
 
             <p className="font-body text-body-md text-on-surface-variant leading-relaxed">
-              If you don&apos;t pick a number in time, this strategy picks one.
+              If you don&apos;t pick a number in time, the number with the
+              highest house profit wins. If several are equal, one of them is
+              drawn at random.
             </p>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="fallback-strategy-select"
-                className="font-body text-label-md text-on-surface-variant"
-              >
-                Fallback Strategy
-              </label>
-              <select
-                id="fallback-strategy-select"
-                value={activeGame?.fallbackStrategy ?? "random_profitable"}
-                disabled={busyAction === "strategy" || !activeGame}
-                onChange={(e) =>
-                  void handleStrategyChange(
-                    e.target.value as FallbackStrategy,
-                  )
-                }
-                className="w-full rounded-xl border border-outline-variant bg-surface-container px-3.5 py-2.5 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-accent/50"
-              >
-                <option value="random_profitable">
-                  Random Profitable Number (Natural Variance)
-                </option>
-                <option value="highest_profit">
-                  Highest House Profit (Max Margin)
-                </option>
-                <option value="lowest_payout">
-                  Lowest Outgoing Payout Exposure
-                </option>
-              </select>
-            </div>
 
             <div className="rounded-xl border border-outline-variant/70 bg-surface-container/60 px-3.5 py-2.5 flex items-center justify-between gap-2">
               <span className="font-body text-label-md text-on-surface-variant">
@@ -753,6 +701,8 @@ export function ResultControlPanel({
           )}
         </aside>
       </div>
+
+      <GameTrendCharts />
 
       <RecentRoundHistoryTable history={snapshot?.history ?? []} />
     </div>

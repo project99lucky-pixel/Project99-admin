@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useLayoutEffect, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -68,6 +68,17 @@ export function AdminLoginClient({ sessionBanner }: AdminLoginClientProps) {
 
   const activeRole =
     ROLE_OPTIONS.find((option) => option.value === role) ?? ROLE_OPTIONS[0];
+
+  // Next keeps this page alive after signing in: without this, signing out would come back to
+  // "Signing in..." and the password still filled in
+  useLayoutEffect(
+    () => () => {
+      setSubmitting(false);
+      setPassword("");
+      setShowPassword(false);
+    },
+    [],
+  );
 
   function handleRoleChange(nextRole: AdminRole) {
     setRole(nextRole);

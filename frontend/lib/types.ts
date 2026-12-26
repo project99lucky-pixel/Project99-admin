@@ -143,18 +143,18 @@ export interface CommandCenterSnapshot {
   };
 }
 
-export type FallbackStrategy =
-  | "random_profitable"
-  | "highest_profit"
-  | "lowest_payout";
-
 export type RoundControlPhase =
   | "BETTING_OPEN"
   | "FINAL_COUNTDOWN"
   | "FINALIZED";
 
-export interface ResultControlGame extends GameSummary {
-  fallbackStrategy: FallbackStrategy;
+export type ResultControlGame = GameSummary;
+
+/** One game's latest announced rounds, oldest first. */
+export interface GameTrend {
+  gameId: string;
+  gameName: string;
+  rounds: RoundResultHistoryItem[];
 }
 
 export interface ResultControlRound {
@@ -223,7 +223,9 @@ export interface ActiveGameRoundCard {
   phase: LiveCardPhase;
   opensAt: string | null;
   closesAt: string | null;
-  secondsRemaining: number;
+  bettingOpensAt: string | null;
+  bettingClosesAt: string | null;
+  resultAt: string | null;
   winningNumber: number | null;
 }
 

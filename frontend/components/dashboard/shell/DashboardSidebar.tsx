@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import type { AdminProfile } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, formatINR } from "@/lib/utils";
 import {
   canAccessNavSection,
   DASHBOARD_NAV_ITEMS,
@@ -26,6 +26,8 @@ interface DashboardSidebarProps {
   activeSection: DashboardSectionId;
   /** things waiting for an answer, per section */
   pendingCounts?: Partial<Record<DashboardSectionId, number>>;
+  /** a regional admin's own wallet; null until loaded */
+  walletBalanceInr: number | null;
   collapsed: boolean;
   mobileOpen: boolean;
   signingOut: boolean;
@@ -40,6 +42,7 @@ export function DashboardSidebar({
   admin,
   activeSection,
   pendingCounts = {},
+  walletBalanceInr,
   collapsed,
   mobileOpen,
   signingOut,
@@ -270,7 +273,11 @@ export function DashboardSidebar({
             >
               {isCompact ? (
                 <span
-                  title={`${admin.name} (${admin.userId})`}
+                  title={
+                    admin.role === "super" || walletBalanceInr === null
+                      ? `${admin.name} (${admin.userId})`
+                      : `${admin.name} (${admin.userId}) · Wallet ${formatINR(walletBalanceInr)}`
+                  }
                   className="relative w-9 h-9 rounded-lg bg-surface-container-lowest/90 border border-gold-border/60 flex items-center justify-center font-mono text-mono-sm text-accent"
                 >
                   {roleShort}
@@ -316,8 +323,10 @@ export function DashboardSidebar({
                         <span>UNLIMITED</span>
                       </span>
                     ) : (
-                      <span className="font-mono text-label-sm text-primary">
-                        {admin.regionCode} DESK
+                      <span className="font-mono text-label-lg text-primary tabular-nums">
+                        {walletBalanceInr === null
+                          ? "—"
+                          : formatINR(walletBalanceInr)}
                       </span>
                     )}
                   </div>

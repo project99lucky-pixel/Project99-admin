@@ -18,7 +18,7 @@ export function createResultControlRouter(
   router.use(requireAuth, requireRole("super"));
 
   router.get("/", controller.getState);
-  router.patch("/fallback-strategy", controller.updateFallbackStrategy);
+  router.get("/trends", controller.getTrends);
   router.post("/pick", controller.pickNumber);
 
   return router;

@@ -1,10 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type { ResultControlService } from "../services/result-control.service.js";
 import { queueLedgerAndAudit } from "../utils/audit-hook.js";
-import {
-  pickNumberSchema,
-  updateFallbackStrategySchema,
-} from "../validators/result-control.validator.js";
+import { pickNumberSchema } from "../validators/result-control.validator.js";
 
 function formatZodMessage(issues: Array<{ message: string }>): string {
   return issues[0]?.message ?? "Invalid request payload.";
@@ -43,34 +40,16 @@ export function createResultControlController(service: ResultControlService) {
       }
     },
 
-    updateFallbackStrategy: async (
-      req: Request,
+    getTrends: async (
+      _req: Request,
       res: Response,
       next: NextFunction,
     ): Promise<void> => {
       try {
-        const parsed = updateFallbackStrategySchema.safeParse(req.body);
-        if (!parsed.success) {
-          res.status(400).json({
-            success: false,
-            message: formatZodMessage(parsed.error.issues),
-          });
-          return;
-        }
-
-        const result = await service.updateFallbackStrategy(parsed.data);
-        if (!result.ok) {
-          res.status(result.status).json({
-            success: false,
-            message: result.message,
-          });
-          return;
-        }
-
         res.status(200).json({
           success: true,
-          message: "Auto-Fallback strategy updated.",
-          data: result.data,
+          message: "Game trends loaded.",
+          data: await service.getTrends(),
         });
       } catch (err) {
         next(err);

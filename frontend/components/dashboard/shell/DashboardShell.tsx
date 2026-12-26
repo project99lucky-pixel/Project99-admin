@@ -51,6 +51,7 @@ export function DashboardShell({
   const [platformError, setPlatformError] = useState<string | null>(null);
   const [pendingWithdrawalsCount, setPendingWithdrawalsCount] = useState(0);
   const [pendingCreditCount, setPendingCreditCount] = useState(0);
+  const [walletBalanceInr, setWalletBalanceInr] = useState<number | null>(null);
   // the platform status, withdrawals or credit requests changed on the server: reload the header's figures
   const [liveTick, setLiveTick] = useState(0);
   useLiveRefresh(["games", "players", "withdrawals"], () => setLiveTick((n) => n + 1));
@@ -76,27 +77,32 @@ export function DashboardShell({
       }
     }
 
-    async function loadPendingCreditRequests() {
+    // the players list also carries the signed-in admin's own wallet
+    async function loadCreditRequestsAndWallet() {
       const result = await listManagedPlayers();
       if (!cancelled && result.success && result.data) {
         setPendingCreditCount(result.data.creditRequests.length);
+        const self = result.data.assignableAdmins.find(
+          (a) => a.userId === admin.userId,
+        );
+        if (self) setWalletBalanceInr(self.walletBalanceInr);
       }
     }
 
     void loadPlatformStatus();
     void loadPendingWithdrawals();
-    void loadPendingCreditRequests();
+    void loadCreditRequestsAndWallet();
     const intervalId = window.setInterval(() => {
       void loadPlatformStatus();
       void loadPendingWithdrawals();
-      void loadPendingCreditRequests();
+      void loadCreditRequestsAndWallet();
     }, 60_000);
 
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [admin.role, liveTick]);
+  }, [admin.role, admin.userId, liveTick]);
 
   function handleSelectSection(next: DashboardSectionId) {
     const targetNav = DASHBOARD_NAV_ITEMS.find((item) => item.id === next);
@@ -135,6 +141,7 @@ export function DashboardShell({
             withdrawals: pendingWithdrawalsCount,
             "player-management": pendingCreditCount,
           }}
+          walletBalanceInr={walletBalanceInr}
           collapsed={sidebarCollapsed}
           mobileOpen={mobileNavOpen}
           signingOut={signingOut}

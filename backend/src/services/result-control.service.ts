@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { env } from "../config/env.js";
 import { db } from "../db/index.js";
-import { forgetActiveGames, listActiveGamesCached } from "./active-games.js";
+import { listActiveGamesCached } from "./active-games.js";
 import {
   drawRounds,
   games,
@@ -15,7 +15,6 @@ import {
   type GameRecord,
   type RoundNumberStakeRecord,
 } from "../db/schema/index.js";
-import type { FallbackStrategy } from "../validators/result-control.validator.js";
 import {
   computeRoundExposure,
   type NumberExposureDTO,
@@ -49,7 +48,6 @@ export interface ResultControlGameDTO {
   maxNumber: number;
   payoutMultiplier: number;
   roundDurationSeconds: number;
-  fallbackStrategy: FallbackStrategy;
 }
 
 export interface ResultControlRoundDTO {
@@ -107,13 +105,19 @@ export interface ResultControlSnapshotDTO {
   history: RoundResultHistoryDTO[];
 }
 
+/** One game's latest announced rounds, oldest first, for its chart. */
+export interface GameTrendDTO {
+  gameId: string;
+  gameName: string;
+  rounds: RoundResultHistoryDTO[];
+}
+
+/** How many rounds each game's chart shows. */
+const TREND_ROUNDS = 30;
+
 export interface ResultControlRepository {
   listActiveGames(): Promise<GameRecord[]>;
   findGameById(gameId: string): Promise<GameRecord | null>;
-  updateGameFallbackStrategy(
-    gameId: string,
-    strategy: FallbackStrategy,
-  ): Promise<GameRecord | null>;
   findLatestRoundForGame(gameId: string): Promise<DrawRoundRecord | null>;
   findRoundById(roundId: string): Promise<DrawRoundRecord | null>;
   listRoundStakes(roundId: string): Promise<RoundNumberStakeRecord[]>;
@@ -145,6 +149,11 @@ export interface ResultControlRepository {
     }>
   >;
   findLastFinalizedRound?(gameId: string): Promise<DrawRoundRecord | null>;
+  /** One game's announced rounds, newest first. */
+  listFinalizedRoundsForGame(
+    gameId: string,
+    limit: number,
+  ): Promise<DrawRoundRecord[]>;
 }
 
 export const drizzleResultControlRepository: ResultControlRepository = {
@@ -157,19 +166,6 @@ export const drizzleResultControlRepository: ResultControlRepository = {
       .where(eq(games.id, gameId))
       .limit(1);
     return game ?? null;
-  },
-
-  async updateGameFallbackStrategy(
-    gameId: string,
-    strategy: FallbackStrategy,
-  ) {
-    const [updated] = await db
-      .update(games)
-      .set({ fallbackStrategy: strategy })
-      .where(eq(games.id, gameId))
-      .returning();
-    forgetActiveGames();
-    return updated ?? null;
   },
 
   async findLatestRoundForGame(gameId: string) {
@@ -399,18 +395,18 @@ export const drizzleResultControlRepository: ResultControlRepository = {
       .limit(1);
     return round ?? null;
   },
-};
 
-function normalizeStrategy(value: string): FallbackStrategy {
-  if (
-    value === "random_profitable" ||
-    value === "highest_profit" ||
-    value === "lowest_payout"
-  ) {
-    return value;
-  }
-  return "random_profitable";
-}
+  async listFinalizedRoundsForGame(gameId: string, limit: number) {
+    return db
+      .select()
+      .from(drawRounds)
+      .where(
+        and(eq(drawRounds.gameId, gameId), eq(drawRounds.status, "FINALIZED")),
+      )
+      .orderBy(desc(drawRounds.roundNumber))
+      .limit(limit);
+  },
+};
 
 function toHistoryDTO(
   round: DrawRoundRecord,
@@ -439,36 +435,19 @@ function toGameDTO(game: GameRecord): ResultControlGameDTO {
     maxNumber: game.maxNumber,
     payoutMultiplier: game.payoutMultiplier,
     roundDurationSeconds: game.roundDurationSeconds,
-    fallbackStrategy: normalizeStrategy(game.fallbackStrategy),
   };
 }
 
-export function selectFallbackWinningNumber(
+/**
+ * The number that leaves the house the most. Equally good numbers share the draw: with no bets that is all of
+ * them (always taking the first one made every round without bets come out as 0).
+ */
+export function selectHighestProfitNumber(
   exposure: NumberExposureDTO[],
-  strategy: FallbackStrategy,
 ): NumberExposureDTO | null {
-  if (exposure.length === 0) {
-    return null;
-  }
-
-  const qualifyingSafe = exposure.filter((item) => item.houseNetInr >= 0);
-  const candidates = qualifyingSafe.length > 0 ? qualifyingSafe : exposure;
-
-  // numbers that are equally good for the strategy share the draw: with no bets that is all of them
-  // (always taking the first one made every round without bets come out as 0)
-  let best = candidates;
-  const keepLowest = (cost: (item: NumberExposureDTO) => number) => {
-    const lowest = Math.min(...best.map(cost));
-    best = best.filter((item) => cost(item) === lowest);
-  };
-  if (strategy === "highest_profit") {
-    keepLowest((item) => -item.houseNetInr);
-    keepLowest((item) => item.potentialPayoutInr);
-  } else if (strategy === "lowest_payout") {
-    keepLowest((item) => item.potentialPayoutInr);
-    keepLowest((item) => -item.houseNetInr);
-  }
-
+  if (exposure.length === 0) return null;
+  const highest = Math.max(...exposure.map((item) => item.houseNetInr));
+  const best = exposure.filter((item) => item.houseNetInr === highest);
   return best[crypto.randomInt(best.length)] ?? null;
 }
 
@@ -478,7 +457,7 @@ export function createResultControlService(
 ) {
   /**
    * Which number wins, once the round's result is due.
-   * Demo mode: the admin's pick, or the game's Auto-Fallback strategy if there is none.
+   * Demo mode: the admin's pick, or the number with the highest house profit if there is none.
    * Otherwise: a uniform random draw. Picks and bet amounts play no part in it.
    */
   function chooseWinner(
@@ -500,10 +479,7 @@ export function createResultControlService(
         adminId: round.plannedByAdminId,
       };
     }
-    const chosen = selectFallbackWinningNumber(
-      exposure,
-      normalizeStrategy(game.fallbackStrategy),
-    );
+    const chosen = selectHighestProfitNumber(exposure);
     return {
       number: chosen?.numberValue ?? game.minNumber,
       mode: "Auto-Fallback",
@@ -689,6 +665,27 @@ export function createResultControlService(
       return buildSnapshot(requestedGameId, now);
     },
 
+    /** Every game's latest announced rounds, for the charts. */
+    async getTrends(): Promise<GameTrendDTO[]> {
+      const gameRows = await repo.listActiveGames();
+      return Promise.all(
+        gameRows.map(async (game) => {
+          const rounds = await repo.listFinalizedRoundsForGame(
+            game.id,
+            TREND_ROUNDS,
+          );
+          return {
+            gameId: game.id,
+            gameName: game.name,
+            rounds: rounds
+              .filter((round) => round.winningNumber !== null)
+              .map((round) => toHistoryDTO(round, game.name))
+              .reverse(),
+          };
+        }),
+      );
+    },
+
     /**
      * The round engine's way in: announces `round` and pays its bets if its result is due, and nothing else (no
      * screen data, no history), so the result is out one or two database trips after its time. True when the
@@ -699,27 +696,6 @@ export function createResultControlService(
       const stakes = await repo.listRoundStakes(round.id);
       const done = await finalizeDueRound(game, round, stakes, now);
       return done.status === "FINALIZED";
-    },
-
-    async updateFallbackStrategy(
-      input: { gameId: string; strategy: FallbackStrategy },
-      now: Date = new Date(),
-    ): Promise<
-      | { ok: true; data: ResultControlSnapshotDTO }
-      | { ok: false; status: 404; message: string }
-    > {
-      const updated = await repo.updateGameFallbackStrategy(
-        input.gameId,
-        input.strategy,
-      );
-      if (!updated) {
-        return {
-          ok: false,
-          status: 404,
-          message: "Selected game not found.",
-        };
-      }
-      return buildSnapshot(input.gameId, now);
     },
 
     /** Sets (or, with null, clears) the number that will be announced for a running round. */

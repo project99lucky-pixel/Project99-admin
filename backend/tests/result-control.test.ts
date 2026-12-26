@@ -21,11 +21,12 @@ import {
   createResultControlService,
   type ResultControlRepository,
   type ResultControlSnapshotDTO,
-  selectFallbackWinningNumber,
+  selectHighestProfitNumber,
+  type GameTrendDTO,
 } from "../src/services/result-control.service.js";
 import { hashPassword } from "../src/utils/crypto.js";
 
-test("Result Control API enforces super admin role, fallback strategy, and the demo-only number pick", async (t) => {
+test("Result Control API enforces super admin role and the demo-only number pick", async (t) => {
   const passwordPlain = "StrongPass#2026!";
   const passwordHash = await hashPassword(passwordPlain);
   const now = new Date();
@@ -239,12 +240,6 @@ test("Result Control API enforces super admin role, fallback strategy, and the d
     async findGameById(gameId) {
       return gameList.find((g) => g.id === gameId) ?? null;
     },
-    async updateGameFallbackStrategy(gameId, strategy) {
-      const game = gameList.find((g) => g.id === gameId);
-      if (!game) return null;
-      game.fallbackStrategy = strategy;
-      return game;
-    },
     async findLatestRoundForGame(gameId) {
       const unfinalized = roundList
         .filter((r) => r.gameId === gameId && r.status !== "FINALIZED")
@@ -284,6 +279,12 @@ test("Result Control API enforces super admin role, fallback strategy, and the d
       round.declaredByAdminId = input.declaredByAdminId;
       round.declaredAt = input.declaredAt;
       return round;
+    },
+    async listFinalizedRoundsForGame(gameId, limit) {
+      return roundList
+        .filter((r) => r.gameId === gameId && r.status === "FINALIZED")
+        .sort((a, b) => b.roundNumber - a.roundNumber)
+        .slice(0, limit);
     },
     async listRecentFinalizedRounds(limit) {
       return roundList
@@ -435,6 +436,26 @@ test("Result Control API enforces super admin role, fallback strategy, and the d
     assert.equal(data.lastResult?.netHouseProfitInr, 12000);
   });
 
+  await t.test("Trends list each game's announced rounds, oldest first, for super admins only", async () => {
+    const res = await fetch(`${baseUrl}/api/result-control/trends`, {
+      headers: { Cookie: superCookie },
+    });
+    assert.equal(res.status, 200);
+    const { data } = (await res.json()) as { data: GameTrendDTO[] };
+    assert.deepEqual(
+      data.map((g) => [g.gameId, g.rounds.map((r) => r.roundId)]),
+      [
+        ["lucky-dice", [prevDiceRoundId, liveDiceRoundId]],
+        ["lucky-36", []],
+      ],
+    );
+    const regional = await loginAs("RA-0001", "regional");
+    const refused = await fetch(`${baseUrl}/api/result-control/trends`, {
+      headers: { Cookie: regional },
+    });
+    assert.equal(refused.status, 403);
+  });
+
   await t.test("Outside demo mode picks are refused, and a stored pick is ignored by the random draw", async () => {
     const real = createResultControlService(resultControlRepo, false);
     const refused = await real.pickNumber({
@@ -462,21 +483,20 @@ test("Result Control API enforces super admin role, fallback strategy, and the d
   });
 });
 
-test("auto-fallback spreads results over all equally good numbers instead of always taking 0", () => {
+test("the automatic pick always takes the highest house profit, spread over equally good numbers", () => {
   const game = { minNumber: 0, maxNumber: 9, payoutMultiplier: 9 };
-  const draw = (stakes: RoundNumberStakeRecord[], strategy: "highest_profit" | "lowest_payout" | "random_profitable") => {
+  const draw = (stakes: RoundNumberStakeRecord[]) => {
     const { numberExposure } = computeRoundExposure(game, stakes);
-    return new Set(Array.from({ length: 1000 }, () => selectFallbackWinningNumber(numberExposure, strategy)?.numberValue));
+    return new Set(Array.from({ length: 1000 }, () => selectHighestProfitNumber(numberExposure)?.numberValue));
   };
   const stake = (numberValue: number, totalStakeInr: number) =>
     ({ numberValue, totalStakeInr, betCount: 1 }) as RoundNumberStakeRecord;
 
-  for (const strategy of ["highest_profit", "lowest_payout", "random_profitable"] as const) {
-    assert.equal(draw([], strategy).size, 10, `${strategy}: every number comes up when there are no bets`);
-  }
-  for (const strategy of ["highest_profit", "lowest_payout"] as const) {
-    const drawn = draw([stake(0, 100), stake(4, 50)], strategy);
-    assert.equal(drawn.size, 8, `${strategy}: any number without a bet`);
-    assert.ok(!drawn.has(0) && !drawn.has(4));
-  }
+  assert.equal(draw([]).size, 10, "every number comes up when there are no bets");
+  const drawn = draw([stake(0, 100), stake(4, 50)]);
+  assert.equal(drawn.size, 8, "any number without a bet");
+  assert.ok(!drawn.has(0) && !drawn.has(4));
+  // every number has a bet: only the smallest one wins, though others are profitable too
+  const all = Array.from({ length: 10 }, (_, n) => stake(n, n === 6 ? 10 : 100));
+  assert.deepEqual([...draw(all)], [6]);
 });

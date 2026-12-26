@@ -45,43 +45,62 @@ function formatIstTimestamp(iso: string): string {
   }
 }
 
-function getCardRemainingSeconds(
-  card: ActiveGameRoundCard,
-  serverNow: number,
-): number {
-  if (!card.closesAt || card.phase === "FINALIZED" || card.phase === "STANDBY") {
-    return 0;
-  }
-  const closesMs = new Date(card.closesAt).getTime();
-  if (Number.isNaN(closesMs)) return card.secondsRemaining;
-  return Math.max(0, Math.ceil((closesMs - serverNow) / 1000));
+interface CardTimer {
+  /** what the clock counts down to; empty when it counts to nothing */
+  label: string;
+  seconds: number;
+  status: string;
+  statusClassName: string;
 }
 
-function getCardStatusBadge(
-  card: ActiveGameRoundCard,
-  remainingSeconds: number,
-): { label: string; className: string } {
-  if (card.phase === "FINALIZED") {
-    return {
-      label: `FINALIZED • #${drawNumber(card.gameId, card.winningNumber)}`,
-      className: "text-emerald-700 dark:text-emerald-400",
-    };
-  }
+/** The same steps, in the same words, as Result Control and the players' phones. */
+function getCardTimer(card: ActiveGameRoundCard, serverNow: number): CardTimer {
+  const secondsTo = (iso: string | null) => {
+    const ms = iso ? new Date(iso).getTime() - serverNow : 0;
+    return ms > 0 ? Math.ceil(ms / 1000) : 0;
+  };
+
   if (card.phase === "STANDBY" || !card.roundCode) {
     return {
-      label: "STANDBY",
-      className: "text-on-surface-variant",
+      label: "",
+      seconds: 0,
+      status: "STANDBY",
+      statusClassName: "text-on-surface-variant",
     };
   }
-  if (remainingSeconds <= 60) {
+  if (card.phase === "FINALIZED") {
+    const seconds = secondsTo(card.closesAt);
     return {
-      label: "FINAL COUNTDOWN",
-      className: "text-amber-700 dark:text-accent",
+      label: seconds > 0 ? "Next game starts in" : "",
+      seconds,
+      status: `RESULT • #${drawNumber(card.gameId, card.winningNumber)}`,
+      statusClassName: "text-emerald-700 dark:text-emerald-400",
     };
   }
+  const toStart = secondsTo(card.bettingOpensAt);
+  if (toStart > 0) {
+    return {
+      label: "Next game starts in",
+      seconds: toStart,
+      status: "NEXT GAME",
+      statusClassName: "text-sky-700 dark:text-sky-300",
+    };
+  }
+  const toBettingEnd = secondsTo(card.bettingClosesAt);
+  if (toBettingEnd > 0) {
+    return {
+      label: "Betting closes in",
+      seconds: toBettingEnd,
+      status: "BETTING OPEN",
+      statusClassName: "text-emerald-700 dark:text-emerald-400",
+    };
+  }
+  const toResult = secondsTo(card.resultAt);
   return {
-    label: "BETTING OPEN",
-    className: "text-emerald-700 dark:text-emerald-400",
+    label: toResult > 0 ? "Result in" : "",
+    seconds: toResult,
+    status: "BETTING CLOSED",
+    statusClassName: "text-amber-700 dark:text-accent",
   };
 }
 
@@ -208,11 +227,7 @@ export function ResultsWinnersPanel({
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
       >
         {gameCards.map((card) => {
-          const remaining = getCardRemainingSeconds(
-            card,
-            serverNow,
-          );
-          const statusBadge = getCardStatusBadge(card, remaining);
+          const timer = getCardTimer(card, serverNow);
           const isDice =
             card.slug.includes("dice") || card.gameId.includes("dice");
           const IconComponent = isDice ? Dices : card.gameId === "lucky-slider" ? Sparkles : Target;
@@ -250,16 +265,21 @@ export function ResultsWinnersPanel({
               </div>
 
               <div className="flex flex-col items-end shrink-0 gap-0.5">
+                {timer.label && (
+                  <span className="font-body text-label-sm text-on-surface-variant">
+                    {timer.label}
+                  </span>
+                )}
                 <span className="font-mono text-title-lg font-bold text-on-surface tabular-nums leading-tight">
-                  {formatClockSeconds(remaining)}
+                  {timer.seconds > 0 ? formatClockSeconds(timer.seconds) : "--:--"}
                 </span>
                 <span
                   className={cn(
                     "font-mono text-[10px] font-bold uppercase tracking-wider",
-                    statusBadge.className,
+                    timer.statusClassName,
                   )}
                 >
-                  {statusBadge.label}
+                  {timer.status}
                 </span>
               </div>
             </button>

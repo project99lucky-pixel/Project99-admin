@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import { DashboardShell } from "@/components/dashboard/shell/DashboardShell";
@@ -85,6 +85,17 @@ export function DashboardAuthGate() {
       cancelled = true;
     };
   }, [router]);
+
+  // Next keeps this page alive after leaving it, so the next sign-in would find it still "Signing out..."
+  // and showing the previous admin: start fresh each time
+  useLayoutEffect(
+    () => () => {
+      setSigningOut(false);
+      setChecked(false);
+      setAdmin(null);
+    },
+    [],
+  );
 
   async function handleSignOut() {
     setSigningOut(true);

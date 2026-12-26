@@ -1,7 +1,7 @@
 import type {
   ApiResponse,
   AuthResult,
-  FallbackStrategy,
+  GameTrend,
   ResultControlSnapshot,
 } from "./types";
 
@@ -10,11 +10,11 @@ const API_BASE_URL = RAW_API_BASE_URL
   ? RAW_API_BASE_URL.replace(/\/+$/, "")
   : undefined;
 
-async function requestResultControl(
+async function requestResultControl<T = ResultControlSnapshot>(
   path: string,
   options?: RequestInit,
   fallbackError = "We couldn't complete this operation. Please try again.",
-): Promise<AuthResult<ResultControlSnapshot>> {
+): Promise<AuthResult<T>> {
   try {
     if (!API_BASE_URL) {
       return {
@@ -35,7 +35,7 @@ async function requestResultControl(
 
     const result = (await response
       .json()
-      .catch(() => null)) as ApiResponse<ResultControlSnapshot> | null;
+      .catch(() => null)) as ApiResponse<T> | null;
 
     if (!response.ok || !result?.success || !result.data) {
       const safeMessage =
@@ -77,17 +77,12 @@ export function getResultControlSnapshot(gameId?: string) {
   );
 }
 
-export function updateFallbackStrategy(
-  gameId: string,
-  strategy: FallbackStrategy,
-) {
-  return requestResultControl(
-    "/api/result-control/fallback-strategy",
-    {
-      method: "PATCH",
-      body: JSON.stringify({ gameId, strategy }),
-    },
-    "Changes couldn't be saved. Please retry.",
+/** Every game's latest announced rounds, for the charts. */
+export function getGameTrends() {
+  return requestResultControl<GameTrend[]>(
+    "/api/result-control/trends",
+    { method: "GET" },
+    "The charts couldn't be loaded.",
   );
 }
 

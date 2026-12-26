@@ -10,6 +10,11 @@ import {
   type RoundNumberStakeRecord,
   type RoundWinnerRecord,
 } from "../db/schema/index.js";
+import {
+  bettingClosesAt,
+  bettingOpensAt,
+  resultAt,
+} from "../utils/game-rules.js";
 
 export type LiveCardPhase = "BETTING_OPEN" | "FINAL_COUNTDOWN" | "FINALIZED" | "STANDBY";
 
@@ -24,7 +29,10 @@ export interface ActiveGameRoundCardDTO {
   phase: LiveCardPhase;
   opensAt: string | null;
   closesAt: string | null;
-  secondsRemaining: number;
+  /** betting starts on the phones, stops, and the result is announced */
+  bettingOpensAt: string | null;
+  bettingClosesAt: string | null;
+  resultAt: string | null;
   winningNumber: number | null;
 }
 
@@ -232,23 +240,20 @@ export function createResultsWinnersService(
             phase: "STANDBY",
             opensAt: null,
             closesAt: null,
-            secondsRemaining: 0,
+            bettingOpensAt: null,
+            bettingClosesAt: null,
+            resultAt: null,
             winningNumber: null,
           };
         }
 
         const isFinalized = latest.status === "FINALIZED";
-        const secondsRemaining = isFinalized
-          ? 0
-          : Math.max(
-              0,
-              Math.ceil((latest.closesAt.getTime() - now.getTime()) / 1000),
-            );
+        const bettingEnds = bettingClosesAt(g, latest);
         const phase: LiveCardPhase = isFinalized
           ? "FINALIZED"
-          : secondsRemaining <= 60
-            ? "FINAL_COUNTDOWN"
-            : "BETTING_OPEN";
+          : now < bettingEnds
+            ? "BETTING_OPEN"
+            : "FINAL_COUNTDOWN";
 
         return {
           gameId: g.id,
@@ -261,7 +266,9 @@ export function createResultsWinnersService(
           phase,
           opensAt: latest.opensAt.toISOString(),
           closesAt: latest.closesAt.toISOString(),
-          secondsRemaining,
+          bettingOpensAt: bettingOpensAt(g, latest).toISOString(),
+          bettingClosesAt: bettingEnds.toISOString(),
+          resultAt: resultAt(g, latest).toISOString(),
           winningNumber: latest.winningNumber,
         };
       });

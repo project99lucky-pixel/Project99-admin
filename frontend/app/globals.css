@@ -117,6 +117,23 @@ html.light {
   --hero-glow-shadow: 0 18px 40px -12px rgba(161, 98, 7, 0.22), 0 0 36px -12px rgba(21, 128, 61, 0.18);
 }
 
+@layer base {
+  /* Tailwind 4 leaves buttons on the default arrow; show the hand instead. */
+  button,
+  summary,
+  select,
+  [role="button"],
+  [role="tab"],
+  input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"]) {
+    cursor: pointer;
+  }
+
+  :is(button, select, input):disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
 @layer utilities {
   .text-display-lg {
     font-size: 40px;
@@ -221,6 +238,28 @@ html.light {
 
 .hero-glow {
   box-shadow: var(--hero-glow-shadow);
+}
+
+/* Chart colours: checked for contrast and colour blindness on both themes. */
+.game-trend {
+  --trend-bet: #2a78d6;
+  --trend-paid: #c2560c;
+}
+
+html.dark .game-trend {
+  --trend-bet: #3987e5;
+  --trend-paid: #d95926;
+}
+
+.corner-toast {
+  animation: corner-toast-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes corner-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(24px, 24px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

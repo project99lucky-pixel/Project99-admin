@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Calendar,
@@ -11,8 +11,12 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+import { CornerToast, type CornerToastNotice } from "@/components/ui/corner-toast";
 import { useLiveRefresh } from "@/lib/live";
-import { getPlayerAnalyticsSnapshot } from "@/lib/player-analytics";
+import {
+  getPlayerAnalyticsSnapshot,
+  type PlayerAnalyticsQuery,
+} from "@/lib/player-analytics";
 import type {
   AdminProfile,
   BetHistoryScope,
@@ -79,6 +83,51 @@ const OUTCOME_OPTIONS: ReadonlyArray<{ value: BetOutcomeFilter; label: string }>
     { value: "PENDING", label: "Pending" },
   ];
 
+/** Names each filter that differs between two queries, e.g. "Outcome: Won". */
+function describeFilterChanges(
+  previous: Required<PlayerAnalyticsQuery>,
+  next: Required<PlayerAnalyticsQuery>,
+  data: PlayerAnalyticsSnapshot | null,
+): string {
+  const changes: string[] = [];
+  if (previous.date !== next.date) {
+    changes.push(`Date: ${next.date}`);
+  }
+  if (previous.adminKey !== next.adminKey) {
+    const match = data?.adminRotations.find(
+      (item) => item.adminKey === next.adminKey,
+    );
+    changes.push(
+      `Admin: ${next.adminKey === "ALL" ? "All" : (match?.name ?? "Selected admin")}`,
+    );
+  }
+  if (previous.playerId !== next.playerId) {
+    const match = data?.playerRotations.find(
+      (item) => item.playerId === next.playerId,
+    );
+    changes.push(
+      `Player: ${next.playerId === "ALL" ? "All" : (match?.name ?? "Selected player")}`,
+    );
+  }
+  if (previous.outcome !== next.outcome) {
+    const match = OUTCOME_OPTIONS.find((opt) => opt.value === next.outcome);
+    changes.push(`Outcome: ${match?.label ?? next.outcome}`);
+  }
+  if (previous.historyScope !== next.historyScope) {
+    changes.push(
+      `Bet history: ${next.historyScope === "DAY" ? "Selected Day" : "All Dates"}`,
+    );
+  }
+  if (previous.q !== next.q) {
+    changes.push(next.q ? `Search: "${next.q}"` : "Search cleared");
+  }
+  return changes.join(" \u2022 ");
+}
+
+function countLabel(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 export function PlayerAnalyticsPanel({ admin }: PlayerAnalyticsPanelProps) {
   const isSuper = admin.role === "super";
   const todayIst = getTodayIstDate();
@@ -97,6 +146,10 @@ export function PlayerAnalyticsPanel({ admin }: PlayerAnalyticsPanelProps) {
   const [loading, setLoading] = useState<boolean>(isSuper);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<CornerToastNotice | null>(null);
+  const closeNotice = useCallback(() => setNotice(null), []);
+  const latestQueryRef = useRef<string>("");
+  const announcedQueryRef = useRef<Required<PlayerAnalyticsQuery> | null>(null);
 
   useEffect(() => {
     const debounce = window.setTimeout(() => {
@@ -106,14 +159,38 @@ export function PlayerAnalyticsPanel({ admin }: PlayerAnalyticsPanelProps) {
   }, [searchInput]);
 
   const fetchSnapshot = useCallback(async () => {
-    const res = await getPlayerAnalyticsSnapshot({
+    const query: Required<PlayerAnalyticsQuery> = {
       date: selectedDate,
       adminKey: selectedAdminKey,
       playerId: selectedPlayerId,
       outcome: outcomeFilter,
       historyScope,
-      q: appliedQuery,
-    });
+      q: appliedQuery.trim(),
+    };
+    const queryKey = JSON.stringify(query);
+    latestQueryRef.current = queryKey;
+
+    const res = await getPlayerAnalyticsSnapshot(query);
+    // The filters changed while this was loading; the newer request takes over.
+    if (latestQueryRef.current !== queryKey) return;
+
+    // Live refreshes reuse the same filters, so only real changes pop up.
+    const previous = announcedQueryRef.current;
+    announcedQueryRef.current = query;
+    const data = res.success && res.data ? res.data : null;
+    const changes = previous
+      ? describeFilterChanges(previous, query, data)
+      : "";
+    if (changes) {
+      setNotice((current) => ({
+        id: (current?.id ?? 0) + 1,
+        tone: data ? "info" : "error",
+        title: changes,
+        detail: data
+          ? `Showing ${countLabel(data.betHistory.length, "bet")} and ${countLabel(data.playerRotations.length, "player")}`
+          : "This filter couldn't be loaded. The figures shown are from before.",
+      }));
+    }
 
     if (res.success && res.data) {
       setSnapshot(res.data);
@@ -210,6 +287,7 @@ export function PlayerAnalyticsPanel({ admin }: PlayerAnalyticsPanelProps) {
 
   return (
     <div className="flex flex-col gap-5">
+      <CornerToast notice={notice} onClose={closeNotice} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-headline-lg text-on-surface">

@@ -320,6 +320,11 @@ test("Results & Winners API serves game cards, filtered history, and round winne
       assert.equal(allBody.data.gameCards.length, 2);
       assert.equal(allBody.data.gameCards[0]?.gameName, "Lucky Dice");
       assert.equal(allBody.data.gameCards[0]?.phase, "BETTING_OPEN");
+      // betting stops countdownWindowSeconds (120 s) before the round row closes
+      assert.equal(
+        allBody.data.gameCards[1]?.bettingClosesAt,
+        new Date(now.getTime() + 18 * 60_000).toISOString(),
+      );
       assert.equal(allBody.data.history.length, 2);
       assert.equal(allBody.data.history[0]?.totalWinners, 2);
 
