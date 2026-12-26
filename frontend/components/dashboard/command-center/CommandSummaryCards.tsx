@@ -31,7 +31,12 @@ export function CommandSummaryCards({
   const isOutsideWorkingHours =
     !!platform && !platform.withinSchedule && !platform.openUntil;
   // the server's clock (not this computer's), rounded the way the app rounds, so both show the same second
-  const nowMs = useServerNow();
+  const nowMs = useServerNow([
+    round?.bettingOpensAt,
+    round?.bettingClosesAt,
+    round?.resultAt,
+    round?.closesAt,
+  ]);
 
   // the same steps as the phones: betting counts down, then the result is due, then it is shown (no countdown to the
   // next round), and the next betting countdown starts once that show is over. The server moves on to the next

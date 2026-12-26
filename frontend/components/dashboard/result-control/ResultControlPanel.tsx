@@ -135,7 +135,12 @@ export function ResultControlPanel({
 
   const demoMode = snapshot?.demoMode ?? false;
 
-  const serverNow = useServerNow();
+  const serverNow = useServerNow([
+    round?.bettingOpensAt,
+    round?.bettingClosesAt,
+    round?.resultAt,
+    round?.closesAt,
+  ]);
   const secondsTo = (iso: string) =>
     Math.max(0, Math.ceil((new Date(iso).getTime() - serverNow) / 1000));
   const phase = !round

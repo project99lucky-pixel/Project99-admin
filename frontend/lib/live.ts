@@ -202,22 +202,35 @@ export function useLivePanel<T>(panel: LivePanel, gameId: string | undefined, on
   return useCallback(() => !!watchRef.current?.acked && socket?.readyState === WebSocket.OPEN, []);
 }
 
+/** How often the clock is checked: as often as the app checks its own. */
+const CLOCK_STEP_MS = 50;
+
 /**
- * The server's time in ms, redrawn every `stepMs` (250 ms by default, so a countdown turns over within a
- * quarter of a second of the phones'). Keeps the live connection open, which measures the clock.
+ * The server's time in ms, for countdowns to `deadlines`. It redraws only when one of them reaches its next
+ * second, so the panel turns over within 50 ms of the phones without redrawing 20 times a second. Keeps the live
+ * connection open, which measures the clock.
  */
-export function useServerNow(stepMs = 250): number {
+export function useServerNow(deadlines: Array<string | null | undefined>): number {
   const [now, setNow] = useState(() => Date.now() + serverOffsetMs());
+  const key = deadlines.map((d) => d ?? "").join(",");
   useEffect(() => {
     const keepOpen = () => {};
     listeners.add(keepOpen);
     connect();
-    const id = window.setInterval(() => setNow(Date.now() + serverOffsetMs()), stepMs);
+    const ends = key.split(",").filter(Boolean).map((d) => new Date(d).getTime());
+    let shown: string | null = null;
+    const id = window.setInterval(() => {
+      const t = Date.now() + serverOffsetMs();
+      const next = ends.map((end) => Math.max(0, Math.ceil((end - t) / 1000))).join(",");
+      if (next === shown) return;
+      shown = next;
+      setNow(t);
+    }, CLOCK_STEP_MS);
     return () => {
       window.clearInterval(id);
       listeners.delete(keepOpen);
       disconnectIfIdle();
     };
-  }, [stepMs]);
+  }, [key]);
   return now;
 }

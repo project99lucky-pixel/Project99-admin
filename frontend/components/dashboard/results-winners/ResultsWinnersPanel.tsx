@@ -115,7 +115,14 @@ export function ResultsWinnersPanel({
 }: ResultsWinnersPanelProps) {
   const [selectedGameFilter, setSelectedGameFilter] = useState<string>("all");
   const [snapshot, setSnapshot] = useState<ResultsWinnersSnapshot | null>(null);
-  const serverNow = useServerNow();
+  const serverNow = useServerNow(
+    (snapshot?.gameCards ?? []).flatMap((c) => [
+      c.bettingOpensAt,
+      c.bettingClosesAt,
+      c.resultAt,
+      c.closesAt,
+    ]),
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

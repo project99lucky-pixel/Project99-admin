@@ -29,12 +29,11 @@ export function PlatformPauseModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function save(paused: boolean) {
     setBusy(true);
     setError(null);
 
-    const result = await setPlatformPaused(targetPaused, reason.trim());
+    const result = await setPlatformPaused(paused, reason.trim());
     if (!result.success || !result.data) {
       setError(result.message ?? "Unable to update platform status.");
       setBusy(false);
@@ -44,6 +43,11 @@ export function PlatformPauseModal({
     onUpdated(result.data);
     setBusy(false);
     onClose();
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void save(targetPaused);
   }
 
   return (
@@ -85,19 +89,32 @@ export function PlatformPauseModal({
       </p>
 
       <form className="flex flex-col gap-gutter-md" onSubmit={handleSubmit}>
-        {targetPaused && (
+        {(targetPaused || platform.isPaused) && (
           <label className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              Maintenance / Pause Note (Optional)
+              Message for players (optional)
             </span>
-            <input
-              type="text"
+            <textarea
+              rows={3}
               maxLength={300}
+              aria-describedby="pause-message-help"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Scheduled maintenance or audit freeze"
-              className="w-full rounded-md bg-surface-container-lowest/90 clay-input border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface placeholder:text-outline focus:border-accent focus:outline-none"
+              placeholder="We are updating the games. Back at 6 PM."
+              className="w-full rounded-md bg-surface-container-lowest/90 clay-input border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface placeholder:text-outline focus:border-accent focus:outline-none resize-y"
             />
+            <span
+              id="pause-message-help"
+              className="font-body text-label-md text-on-surface-variant flex justify-between gap-3"
+            >
+              <span>
+                Every player sees this on the paused screen. Leave it empty for
+                the standard text.
+              </span>
+              <span className="font-mono tabular-nums shrink-0">
+                {reason.length}/300
+              </span>
+            </span>
           </label>
         )}
 
@@ -110,7 +127,7 @@ export function PlatformPauseModal({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-gutter-sm pt-gutter-xs">
+        <div className="flex flex-wrap items-center justify-end gap-gutter-sm pt-gutter-xs">
           <button
             type="button"
             onClick={onClose}
@@ -118,6 +135,16 @@ export function PlatformPauseModal({
           >
             Cancel
           </button>
+          {platform.isPaused && (
+            <button
+              type="button"
+              disabled={busy || reason.trim() === (platform.pauseReason ?? "")}
+              onClick={() => void save(true)}
+              className="px-4 py-2.5 rounded-md border border-gold-border/60 text-on-surface hover:border-accent font-label text-label-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Update message
+            </button>
+          )}
           <button
             type="submit"
             disabled={busy}
