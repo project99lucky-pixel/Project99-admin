@@ -34,6 +34,8 @@ export interface ActiveGameRoundCardDTO {
   bettingClosesAt: string | null;
   resultAt: string | null;
   winningNumber: number | null;
+  /** the newest announced round: the phones still show it after the server has moved on to the next one */
+  lastResult: { roundCode: string; winningNumber: number } | null;
 }
 
 export interface DeclaredRoundHistoryItemDTO {
@@ -222,12 +224,21 @@ export function createResultsWinnersService(
         };
       }
 
-      const latestRounds = await Promise.all(
-        gameRows.map((g) => repo.findLatestRoundForGame(g.id)),
-      );
+      const [latestRounds, lastFinalized] = await Promise.all([
+        Promise.all(gameRows.map((g) => repo.findLatestRoundForGame(g.id))),
+        Promise.all(gameRows.map((g) => repo.listFinalizedRounds(g.id, 1))),
+      ]);
 
       const gameCards: ActiveGameRoundCardDTO[] = gameRows.map((g, idx) => {
         const latest = latestRounds[idx] ?? null;
+        const last = lastFinalized[idx]?.[0]?.round;
+        const lastResult =
+          last && last.winningNumber !== null
+            ? {
+                roundCode: last.roundCode ?? `R-${last.roundNumber}`,
+                winningNumber: last.winningNumber,
+              }
+            : null;
         if (!latest) {
           return {
             gameId: g.id,
@@ -244,6 +255,7 @@ export function createResultsWinnersService(
             bettingClosesAt: null,
             resultAt: null,
             winningNumber: null,
+            lastResult,
           };
         }
 
@@ -270,6 +282,7 @@ export function createResultsWinnersService(
           bettingClosesAt: bettingEnds.toISOString(),
           resultAt: resultAt(g, latest).toISOString(),
           winningNumber: latest.winningNumber,
+          lastResult,
         };
       });
 

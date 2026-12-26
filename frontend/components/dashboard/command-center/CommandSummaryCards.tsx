@@ -33,10 +33,9 @@ export function CommandSummaryCards({
   // the server's clock (not this computer's), rounded the way the app rounds, so both show the same second
   const nowMs = useServerNow();
 
-  // one countdown for the whole round: its betting time plus its result time (1 + 1 min for Lucky Dice, 1 + 2 min for
-  // Lucky 36, 1 min + 40 s for Lucky Slider), ending as the next round starts. The badge says which part it is in, the same parts the player app shows.
-  // The server moves on to the next round once the result is out, while the app is still showing it: until that
-  // round starts, the count is the end of the round before
+  // the same steps as the phones: betting counts down, then the result is due, then it is shown (no countdown to the
+  // next round), and the next betting countdown starts once that show is over. The server moves on to the next
+  // round while the phones still show the result: until its betting starts, the result is still showing
   const secondsUntil = (iso: string) =>
     Math.max(0, Math.ceil((new Date(iso).getTime() - nowMs) / 1000));
   const opensIn = round ? secondsUntil(round.bettingOpensAt) : 0;
@@ -44,16 +43,24 @@ export function CommandSummaryCards({
 
   const isBetting =
     !!round && round.status === "LIVE" && opensIn === 0 && bettingSeconds > 0;
+  const isWaitingResult =
+    !!round && round.status === "LIVE" && opensIn === 0 && bettingSeconds === 0;
   const remainingSeconds = !round
-    ? 0
-    : opensIn > 0
-      ? opensIn
-      : secondsUntil(round.closesAt);
+    ? null
+    : isBetting
+      ? bettingSeconds
+      : isWaitingResult
+        ? secondsUntil(round.resultAt)
+        : null;
   const timerLabel = !round
     ? "Round Timer"
     : isBetting
-      ? `#${round.roundCode} · Round ends in`
-      : "Result · next round in";
+      ? `#${round.roundCode} · Betting closes in`
+      : isWaitingResult
+        ? `#${round.roundCode} · Result in`
+        : opensIn > 0 || secondsUntil(round.closesAt) > 0
+          ? "Showing the result"
+          : "No round running";
   const badgeText = !round ? "STANDBY" : isBetting ? "BETTING" : "RESULT";
 
   const safe = summary.houseSafeNumber;
@@ -98,7 +105,7 @@ export function CommandSummaryCards({
               {timerLabel}
             </span>
             <span className="font-mono text-display-lg-mobile text-accent tabular-nums">
-              {round ? formatCountdown(remainingSeconds) : "--:--"}
+              {remainingSeconds === null ? "--:--" : formatCountdown(remainingSeconds)}
             </span>
           </div>
           <span

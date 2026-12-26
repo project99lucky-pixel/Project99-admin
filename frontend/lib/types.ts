@@ -227,6 +227,7 @@ export interface ActiveGameRoundCard {
   bettingClosesAt: string | null;
   resultAt: string | null;
   winningNumber: number | null;
+  lastResult: { roundCode: string; winningNumber: number } | null;
 }
 
 export interface DeclaredRoundHistoryItem {

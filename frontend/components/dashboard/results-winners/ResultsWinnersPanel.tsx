@@ -46,14 +46,18 @@ function formatIstTimestamp(iso: string): string {
 }
 
 interface CardTimer {
-  /** what the clock counts down to; empty when it counts to nothing */
   label: string;
-  seconds: number;
+  /** the clock, or the winning number while the phones show the result */
+  value: string;
+  roundCode: string | null;
   status: string;
   statusClassName: string;
 }
 
-/** The same steps, in the same words, as Result Control and the players' phones. */
+/**
+ * The same steps as the players' phones: betting counts down, the result is announced and shown, and only once
+ * that show is over does the next round's countdown start.
+ */
 function getCardTimer(card: ActiveGameRoundCard, serverNow: number): CardTimer {
   const secondsTo = (iso: string | null) => {
     const ms = iso ? new Date(iso).getTime() - serverNow : 0;
@@ -63,42 +67,43 @@ function getCardTimer(card: ActiveGameRoundCard, serverNow: number): CardTimer {
   if (card.phase === "STANDBY" || !card.roundCode) {
     return {
       label: "",
-      seconds: 0,
+      value: "--:--",
+      roundCode: null,
       status: "STANDBY",
       statusClassName: "text-on-surface-variant",
     };
   }
-  if (card.phase === "FINALIZED") {
-    const seconds = secondsTo(card.closesAt);
+  // the server moves on to the next round while the phones still show the result of the one before
+  if (card.phase === "FINALIZED" || secondsTo(card.bettingOpensAt) > 0) {
+    const running =
+      card.phase !== "FINALIZED" || secondsTo(card.closesAt) > 0;
     return {
-      label: seconds > 0 ? "Next game starts in" : "",
-      seconds,
-      status: `RESULT • #${drawNumber(card.gameId, card.winningNumber)}`,
-      statusClassName: "text-emerald-700 dark:text-emerald-400",
-    };
-  }
-  const toStart = secondsTo(card.bettingOpensAt);
-  if (toStart > 0) {
-    return {
-      label: "Next game starts in",
-      seconds: toStart,
-      status: "NEXT GAME",
-      statusClassName: "text-sky-700 dark:text-sky-300",
+      label: running ? "Result" : "Last result",
+      value: card.lastResult
+        ? `#${drawNumber(card.gameId, card.lastResult.winningNumber)}`
+        : "--",
+      roundCode: card.lastResult?.roundCode ?? card.roundCode,
+      status: running ? "SHOWING RESULT" : "NO ROUND RUNNING",
+      statusClassName: running
+        ? "text-emerald-700 dark:text-emerald-400"
+        : "text-on-surface-variant",
     };
   }
   const toBettingEnd = secondsTo(card.bettingClosesAt);
   if (toBettingEnd > 0) {
     return {
       label: "Betting closes in",
-      seconds: toBettingEnd,
+      value: formatClockSeconds(toBettingEnd),
+      roundCode: card.roundCode,
       status: "BETTING OPEN",
       statusClassName: "text-emerald-700 dark:text-emerald-400",
     };
   }
   const toResult = secondsTo(card.resultAt);
   return {
-    label: toResult > 0 ? "Result in" : "",
-    seconds: toResult,
+    label: "Result in",
+    value: formatClockSeconds(toResult),
+    roundCode: card.roundCode,
     status: "BETTING CLOSED",
     statusClassName: "text-amber-700 dark:text-accent",
   };
@@ -258,7 +263,7 @@ export function ResultsWinnersPanel({
                     {card.gameName}
                   </span>
                   <span className="font-mono text-label-sm text-on-surface-variant truncate">
-                    {card.roundCode ? `#${card.roundCode}` : "No active round"}{" "}
+                    {timer.roundCode ? `#${timer.roundCode}` : "No active round"}{" "}
                     • {card.payoutMultiplier}x
                   </span>
                 </div>
@@ -271,7 +276,7 @@ export function ResultsWinnersPanel({
                   </span>
                 )}
                 <span className="font-mono text-title-lg font-bold text-on-surface tabular-nums leading-tight">
-                  {timer.seconds > 0 ? formatClockSeconds(timer.seconds) : "--:--"}
+                  {timer.value}
                 </span>
                 <span
                   className={cn(

@@ -320,6 +320,10 @@ test("Results & Winners API serves game cards, filtered history, and round winne
       assert.equal(allBody.data.gameCards.length, 2);
       assert.equal(allBody.data.gameCards[0]?.gameName, "Lucky Dice");
       assert.equal(allBody.data.gameCards[0]?.phase, "BETTING_OPEN");
+      assert.deepEqual(allBody.data.gameCards[0]?.lastResult, {
+        roundCode: "LD-20261211-11",
+        winningNumber: 7,
+      });
       // betting stops countdownWindowSeconds (120 s) before the round row closes
       assert.equal(
         allBody.data.gameCards[1]?.bettingClosesAt,

@@ -147,14 +147,23 @@ export function ResultControlPanel({
         : secondsTo(round.bettingClosesAt) > 0
           ? ("BETTING_OPEN" as const)
           : ("FINAL_COUNTDOWN" as const);
+  // no countdown to the next game: like the phones, the result stays until the next betting countdown starts
+  const last = snapshot?.lastResult;
   const timer =
-    phase === "STARTING" && round?.bettingOpensAt
-      ? { label: "Next game starts in", seconds: secondsTo(round.bettingOpensAt) }
-      : phase === "BETTING_OPEN" && round
-      ? { label: "Betting closes in", seconds: secondsTo(round.bettingClosesAt) }
+    phase === "BETTING_OPEN" && round
+      ? {
+          label: "Betting closes in",
+          value: formatTimerClock(secondsTo(round.bettingClosesAt)),
+        }
       : phase === "FINAL_COUNTDOWN" && round
-        ? { label: "Result in", seconds: secondsTo(round.resultAt) }
-        : { label: "Next game starts in", seconds: round ? secondsTo(round.closesAt) : 0 };
+        ? {
+            label: "Result in",
+            value: formatTimerClock(secondsTo(round.resultAt)),
+          }
+        : {
+            label: last ? `Result · #${last.roundCode}` : "No round running",
+            value: last ? drawNumber(last.gameId, last.winningNumber) : "--",
+          };
   const canPick = Boolean(
     demoMode &&
       round &&
@@ -348,7 +357,7 @@ export function ResultControlPanel({
                 {phase === "STARTING" && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-sky-500/50 bg-sky-500/15 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse" />
-                    NEXT GAME
+                    SHOWING RESULT
                   </span>
                 )}
                 {phase === "BETTING_OPEN" && (
@@ -399,7 +408,7 @@ export function ResultControlPanel({
                         : "text-on-surface",
                 )}
               >
-                {formatTimerClock(timer.seconds)}
+                {timer.value}
               </span>
             </div>
           </div>
